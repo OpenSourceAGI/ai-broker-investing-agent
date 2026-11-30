@@ -1,153 +1,325 @@
-/**
- * Per-stock backtests. This route only validates the request, loads daily
- * bars and hands both to packages/investing, which owns every strategy, the
- * simulator and the cost model. It never touches a broker.
- *
- * GET  → the strategy catalog with availability for stocks, cost defaults
- *        and limits, and the symbols covered by demo mode.
- * POST → run the selected strategies (or "all") for one symbol.
- *
- * Demo mode (`demo: true` in the body, or BACKTEST_DEMO=1) reads recorded
- * bars instead of calling Yahoo Finance, so it works offline without keys.
- */
 import { NextRequest, NextResponse } from 'next/server'
 import { yahooFinance } from '@/packages/investing/src/stocks/yahoo-finance-wrapper'
+import { STRATEGY_INFOS, type StrategyInfo } from 'indicatorts'
 import {
-  COST_LIMITS,
-  DEFAULT_COSTS,
-  describeCatalog,
-  runBacktests,
-  validateCosts,
-  type Bar,
-  type CostModel,
-} from '@/packages/investing/src/backtest'
-import { normalizeBars } from '@/packages/investing/src/backtest/bars'
-import { FIXTURE_SYMBOLS, loadFixtureBars } from '@/packages/investing/src/backtest/fixtures'
+  BACKTESTABLE_STRATEGY_IDS,
+  TECHNICAL_STRATEGY_ID_BY_NAME,
+  TECHNICAL_STRATEGY_NAME_BY_ID,
+} from '@/lib/technical-strategies'
+import { maxDrawdownPercent, sharpeRatioFromEquityCurve } from '@/lib/backtest-metrics'
+import { validateBacktestRequest } from '@/lib/backtest-request'
+import { CUSTOM_BACKTEST_STRATEGIES, type BacktestAsset } from '@/lib/custom-backtest-strategies'
+import {
+  computeForecasterTrustScore,
+  type TrustScoreReason,
+} from '@/packages/investing/src/prediction/analysis/trust-score'
+import { registeredSources, type RegisteredSource } from '@/packages/investing/src/strategy-signals/registry'
+import { replayDailyActions } from '@/packages/investing/src/strategy-signals/replay'
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-const DEFAULT_CAPITAL = 100_000
-/** Bounds the CPU one request can spend (about 2,500 daily bars). */
-const MAX_RANGE_YEARS = 10
-/** Bounds the request and response size; the catalog has far fewer strategies. */
-const MAX_STRATEGY_IDS = 50
-const MAX_STRATEGY_ID_LENGTH = 64
+interface TradeSignal {
+  date: string
+  time: number
+  action: 'BUY' | 'SELL'
+  price: number
+}
 
-interface ParsedRequest {
+interface BacktestResult {
+  success: boolean
   symbol: string
   startDate: string
   endDate: string
   initialCapital: number
-  strategyIds: string[] | 'all'
-  costs: CostModel
-  params: Record<string, Record<string, number>>
-  demo: boolean
+  results: {
+    strategyName: string
+    strategyId: string
+    finalValue: number
+    totalReturn: number
+    totalReturnPercent: number
+    totalTrades: number
+    winningTrades: number
+    losingTrades: number
+    winRate: number
+    sharpeRatio?: number
+    maxDrawdown: number
+    trustScore: number | null
+    trustReliable: boolean
+    trustReason: TrustScoreReason
+    signals: TradeSignal[]
+  }[]
+  /** Selected ids that could not be backtested here, with the reason. */
+  skipped?: { strategyId: string; reason: string }[]
 }
 
-function badRequest(error: string) {
-  return NextResponse.json({ success: false, error }, { status: 400 })
-}
+/** Trust is unreliable below this many closed trades (the paper's N >= 25). */
+const TRUST_MIN_TRADES = 25
 
-function parse(body: Record<string, unknown>): ParsedRequest | { error: string } {
-  const symbol = typeof body.symbol === 'string' ? body.symbol.trim().toUpperCase() : ''
-  if (!symbol) return { error: 'symbol is required' }
+const registeredById = new Map(registeredSources.map((entry) => [entry.source.id, entry]))
 
-  const { startDate, endDate } = body
-  if (typeof startDate !== 'string' || !ISO_DATE.test(startDate)) return { error: 'startDate must be YYYY-MM-DD' }
-  if (typeof endDate !== 'string' || !ISO_DATE.test(endDate)) return { error: 'endDate must be YYYY-MM-DD' }
-  if (startDate > endDate) return { error: 'startDate must be on or before endDate' }
-  const years = (Date.parse(endDate) - Date.parse(startDate)) / (365.25 * 86_400_000)
-  if (years > MAX_RANGE_YEARS) return { error: `The date range can be at most ${MAX_RANGE_YEARS} years` }
+function calculateMetrics(actions: number[], closingPrices: number[], dates: Date[], initialCapital: number) {
+  let cash = initialCapital
+  let shares = 0
+  let trades = 0
+  let winningTrades = 0
+  let losingTrades = 0
+  // Portfolio value sampled each bar, seeded with the starting capital so the
+  // drawdown peak begins at initialCapital (matching the prior convention).
+  const equityCurve: number[] = [initialCapital]
+  // Return of each closed trade, used as its R-multiple for the trust score.
+  const tradeReturns: number[] = []
+  const signals: TradeSignal[] = []
+  let lastBuyPrice = 0
 
-  const initialCapital = body.initialCapital ?? DEFAULT_CAPITAL
-  if (typeof initialCapital !== 'number' || !Number.isFinite(initialCapital) || initialCapital <= 0) {
-    return { error: 'initialCapital must be a positive number' }
+  for (let i = 0; i < actions.length; i++) {
+    const action = actions[i]
+    const price = closingPrices[i]
+    const date = dates[i]
+
+    if (action === 1 && shares === 0) {
+      // Buy signal
+      shares = Math.floor(cash / price)
+      if (shares > 0) {
+        cash -= shares * price
+        lastBuyPrice = price
+        signals.push({
+          date: date.toISOString(),
+          time: Math.floor(date.getTime() / 1000),
+          action: 'BUY',
+          price: price
+        })
+      }
+    } else if (action === -1 && shares > 0) {
+      // Sell signal
+      const revenue = shares * price
+      cash += revenue
+      trades++
+      tradeReturns.push(price / lastBuyPrice - 1)
+
+      if (price > lastBuyPrice) {
+        winningTrades++
+      } else if (price < lastBuyPrice) {
+        losingTrades++
+      }
+
+      signals.push({
+        date: date.toISOString(),
+        time: Math.floor(date.getTime() / 1000),
+        action: 'SELL',
+        price: price
+      })
+
+      shares = 0
+    }
+
+    equityCurve.push(cash + shares * price)
   }
 
-  const ids = body.strategyIds ?? 'all'
-  if (ids !== 'all' && !(Array.isArray(ids) && ids.every((id) => typeof id === 'string'))) {
-    return { error: 'strategyIds must be a list of strategy ids or "all"' }
+  // Close any open positions
+  if (shares > 0) {
+    const lastPrice = closingPrices[closingPrices.length - 1]
+    const lastDate = dates[dates.length - 1]
+    cash += shares * lastPrice
+    trades++
+    tradeReturns.push(lastPrice / lastBuyPrice - 1)
+    if (lastPrice > lastBuyPrice) {
+      winningTrades++
+    } else if (lastPrice < lastBuyPrice) {
+      losingTrades++
+    }
+    signals.push({
+      date: lastDate.toISOString(),
+      time: Math.floor(lastDate.getTime() / 1000),
+      action: 'SELL',
+      price: lastPrice
+    })
+    shares = 0
   }
-  const unique = ids === 'all' ? [] : [...new Set(ids as string[])]
-  if (unique.length > MAX_STRATEGY_IDS) return { error: `strategyIds can list at most ${MAX_STRATEGY_IDS} strategies` }
-  if (unique.some((id) => id.length > MAX_STRATEGY_ID_LENGTH)) {
-    return { error: `strategy ids can be at most ${MAX_STRATEGY_ID_LENGTH} characters` }
+
+  const finalValue = cash
+  const totalReturn = finalValue - initialCapital
+  const totalReturnPercent = (totalReturn / initialCapital) * 100
+  const winRate = trades > 0 ? (winningTrades / trades) * 100 : 0
+  const maxDrawdown = maxDrawdownPercent(equityCurve)
+
+  // Annualized Sharpe from bar-to-bar equity changes. The first point is the
+  // starting capital, so drop it: the first bar has no prior bar to compare.
+  const sharpeRatio = sharpeRatioFromEquityCurve(equityCurve.slice(1))
+
+  // Forecaster Trust Score: per-trade Sharpe scaled by sqrt(trade count), so a
+  // long consistent record outranks a few lucky trades.
+  const trust = computeForecasterTrustScore(tradeReturns, { minSampleSize: TRUST_MIN_TRADES })
+
+  return {
+    finalValue,
+    totalReturn,
+    totalReturnPercent,
+    totalTrades: trades,
+    winningTrades,
+    losingTrades,
+    winRate,
+    sharpeRatio,
+    maxDrawdown,
+    trustScore: trust.score,
+    trustReliable: trust.reliable,
+    trustReason: trust.reason,
+    signals,
   }
-  const strategyIds = unique.length === 0 ? 'all' : unique
-
-  const costResult = validateCosts((body.costs ?? {}) as Partial<CostModel>)
-  if ('error' in costResult) return { error: costResult.error }
-
-  const params = body.params && typeof body.params === 'object' ? (body.params as ParsedRequest['params']) : {}
-  const demo = body.demo === true || process.env.BACKTEST_DEMO === '1'
-
-  return { symbol, startDate, endDate, initialCapital, strategyIds, costs: costResult.costs, params, demo }
-}
-
-async function loadYahooBars(symbol: string, startDate: string, endDate: string): Promise<Bar[] | null> {
-  const result = await yahooFinance.getHistorical(symbol, {
-    period1: new Date(startDate),
-    period2: new Date(`${endDate}T23:59:59Z`),
-    interval: '1d',
-  })
-  if (!result.success || !result.data) return null
-  const rows = Array.isArray(result.data) ? result.data : (result.data as { quotes?: unknown[] }).quotes ?? []
-  return normalizeBars(rows).filter((b) => b.date >= startDate && b.date <= endDate)
-}
-
-export async function GET() {
-  return NextResponse.json({
-    strategies: describeCatalog('equity'),
-    costs: { defaults: DEFAULT_COSTS, limits: COST_LIMITS },
-    demoSymbols: FIXTURE_SYMBOLS,
-  })
 }
 
 export async function POST(request: NextRequest) {
-  let body: unknown
   try {
-    body = await request.json()
-  } catch {
-    return badRequest('Request body must be JSON')
-  }
-  if (!body || typeof body !== 'object') return badRequest('Request body must be a JSON object')
-
-  const parsed = parse(body as Record<string, unknown>)
-  if ('error' in parsed) return badRequest(parsed.error)
-  const { symbol, startDate, endDate, initialCapital, strategyIds, costs, params, demo } = parsed
-
-  let bars: Bar[] | null
-  if (demo) {
-    bars = loadFixtureBars(symbol, startDate, endDate)
-    if (!bars) {
-      return badRequest(`Demo data only covers ${FIXTURE_SYMBOLS.join(', ')}; turn demo mode off to use live data for ${symbol}.`)
-    }
-  } else {
+    let rawBody: unknown
     try {
-      bars = await loadYahooBars(symbol, startDate, endDate)
-    } catch (error) {
-      console.error('[backtest] Yahoo Finance request failed:', error)
-      bars = null
-    }
-    if (!bars) {
+      rawBody = await request.json()
+    } catch {
       return NextResponse.json(
-        { success: false, error: `Could not load daily bars for ${symbol} from Yahoo Finance. Try again, or turn on demo mode.` },
-        { status: 502 },
+        { success: false, error: 'Request body must be valid JSON' },
+        { status: 400 }
       )
     }
+
+    const validation = validateBacktestRequest(rawBody)
+    if (!validation.ok) {
+      return NextResponse.json(
+        { success: false, error: validation.errors.join('; '), errors: validation.errors },
+        { status: 400 }
+      )
+    }
+    const { symbol, startDate, endDate, initialCapital, strategyIds } = validation.value
+
+    console.log(`[Backtest] Request: ${symbol}, ${startDate} to ${endDate}, strategies: ${strategyIds.length > 0 ? strategyIds.join(', ') : 'ALL'}`)
+
+    // Fetch historical data
+    const historicalData = await yahooFinance.getHistorical(symbol, {
+      period1: new Date(startDate),
+      period2: new Date(endDate),
+      interval: '1d'
+    })
+
+    if (!historicalData.success || !historicalData.data) {
+      return NextResponse.json(
+        { success: false, error: 'Failed to fetch historical data for ' + symbol },
+        { status: 500 }
+      )
+    }
+
+    // Handle both nested (Alpaca/Finnhub) and flat array formats
+    const prices = Array.isArray(historicalData.data)
+      ? historicalData.data
+      : (historicalData.data as { quotes?: unknown[] }).quotes || []
+
+    // Yahoo can return bars with null prices (e.g. a missing session); they
+    // would poison every indicator, so drop them.
+    const bars = prices.filter((p: any) =>
+      [p.open, p.high, p.low, p.close].every((v) => typeof v === 'number' && Number.isFinite(v)),
+    )
+
+    if (bars.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'No historical data available for ' + symbol },
+        { status: 500 }
+      )
+    }
+
+    // Convert to Asset format for indicatorts
+    const asset: BacktestAsset = {
+      dates: bars.map((p: any) => new Date(p.date)),
+      openings: bars.map((p: any) => p.open),
+      closings: bars.map((p: any) => p.close),
+      highs: bars.map((p: any) => p.high),
+      lows: bars.map((p: any) => p.low),
+      volumes: bars.map((p: any) => p.volume ?? 0),
+    }
+
+    // Filter strategies if specific IDs are provided
+    let strategiesToTest: StrategyInfo[] = STRATEGY_INFOS
+    let customToTest = CUSTOM_BACKTEST_STRATEGIES
+    const replays: RegisteredSource[] = []
+    const skipped: { strategyId: string; reason: string }[] = []
+    if (strategyIds.length > 0) {
+      const selectedNames = strategyIds.map(id => TECHNICAL_STRATEGY_NAME_BY_ID[id]).filter(Boolean)
+      strategiesToTest = STRATEGY_INFOS.filter(info => selectedNames.includes(info.name))
+      customToTest = CUSTOM_BACKTEST_STRATEGIES.filter(({ id }) => strategyIds.includes(id))
+      for (const id of strategyIds) {
+        if (BACKTESTABLE_STRATEGY_IDS.has(id)) continue
+        const entry = registeredById.get(id)
+        if (entry?.backtest === 'daily-bars') replays.push(entry)
+        else
+          skipped.push({
+            strategyId: id,
+            reason: entry
+              ? 'replay demo only: run `bun run demo:strategy-signals` in packages/investing'
+              : 'not backtestable here: TradingView Pine scripts are only converted offline',
+          })
+      }
+    }
+
+    // Third-party equity sources replay walk-forward over the same (null-filtered) daily bars.
+    const dailyBars = replays.length === 0 ? [] : bars.map((p: any) => ({
+      date: new Date(p.date).toISOString().slice(0, 10),
+      open: p.open,
+      high: p.high,
+      low: p.low,
+      close: p.close,
+      volume: p.volume,
+    }))
+
+    const runs: { strategyName: string; strategyId: string; run: () => number[] }[] = [
+      // indicatorts' `backtest()` would run every strategy once just to rank
+      // them, and each one runs again below, doubling the CPU time the Worker
+      // spends (heavy requests were hitting Cloudflare's limit as a 503).
+      ...strategiesToTest.map((info) => ({
+        strategyName: info.name,
+        strategyId: TECHNICAL_STRATEGY_ID_BY_NAME[info.name]
+          || info.name.toLowerCase().replace(/\s+/g, '-'),
+        run: () => info.strategy(asset),
+      })),
+      ...customToTest.map(({ id, name, strategy }) => ({
+        strategyName: name,
+        strategyId: id,
+        run: () => strategy(asset),
+      })),
+      ...replays.map((entry) => ({
+        strategyName: `${entry.name} (${entry.upstreamRepo})`,
+        strategyId: entry.source.id,
+        run: () => replayDailyActions(entry.source, symbol, dailyBars),
+      })),
+    ]
+
+    // Calculate metrics for each strategy. One failing strategy is reported
+    // under `skipped` instead of failing the whole backtest.
+    const results: BacktestResult['results'] = []
+    for (const { strategyName, strategyId, run } of runs) {
+      try {
+        const metrics = calculateMetrics(run(), asset.closings, asset.dates, initialCapital)
+        results.push({ strategyName, strategyId, ...metrics })
+      } catch (error) {
+        console.error(`[Backtest] ${strategyName} failed:`, error)
+        skipped.push({ strategyId, reason: `failed: ${(error as Error).message}` })
+      }
+    }
+
+    // Sort by total return
+    results.sort((a, b) => b.totalReturnPercent - a.totalReturnPercent)
+
+    const response: BacktestResult = {
+      success: true,
+      symbol,
+      startDate,
+      endDate,
+      initialCapital,
+      results,
+      ...(skipped.length ? { skipped } : {}),
+    }
+
+    console.log(`[Backtest] ${symbol}: Tested ${results.length} strategies, returning results`)
+
+    return NextResponse.json(response)
+
+  } catch (error: any) {
+    console.error('Technical backtest error:', error)
+    return NextResponse.json(
+      { success: false, error: error.message || 'Technical backtest failed' },
+      { status: 500 }
+    )
   }
-  if (bars.length === 0) return badRequest(`No daily bars for ${symbol} between ${startDate} and ${endDate}.`)
-
-  const results = runBacktests({ assetClass: 'equity', bars, initialCapital, costs, strategyIds, params })
-
-  return NextResponse.json({
-    success: true,
-    symbol,
-    startDate,
-    endDate,
-    initialCapital,
-    costs,
-    dataSource: demo ? 'demo' : 'yahoo',
-    barCount: bars.length,
-    results,
-  })
 }

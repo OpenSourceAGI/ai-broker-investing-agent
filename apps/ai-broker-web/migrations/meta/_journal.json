@@ -134,6 +134,34 @@
       "when": 1787647567930,
       "tag": "0018_quote_cache_updated_at",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1791460428614,
+      "tag": "0019_survey_dismissed_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1791790000000,
+      "tag": "0020_listing_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1791881146484,
+      "tag": "0021_qwksearch_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1791898460569,
+      "tag": "0022_research_documents",
+      "breakpoints": true
     }
   ]
 }

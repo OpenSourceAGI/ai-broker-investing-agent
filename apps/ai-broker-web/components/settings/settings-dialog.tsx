@@ -2,6 +2,8 @@
 
 import * as React from "react"
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { useTheme } from "next-themes"
 import {
   Brain,
@@ -25,6 +27,9 @@ import {
   Clock,
   AlertCircle,
   SlidersHorizontal,
+  ClipboardList,
+  Search,
+  Sparkles,
 } from "lucide-react"
 
 import {
@@ -70,6 +75,23 @@ import { ThirdPartySyncTab } from "@/components/investing/tabs/third-party-sync-
 import { useTickerConfig, defaultTickerConfig, type TickerConfig } from "@/lib/ui-config"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Slider } from "@/components/ui/slider"
+
+// The QwkSearch sections pull in research-agent-ui's settings schema, so they
+// load when first shown rather than with every page's sidebar.
+const QwkSearchAccountCard = React.lazy(() =>
+  import("@/components/qwksearch/QwkSearchSettingsPanel").then((m) => ({ default: m.QwkSearchAccountCard })),
+)
+const QwkSearchPreferencesCard = React.lazy(() =>
+  import("@/components/qwksearch/QwkSearchSettingsPanel").then((m) => ({ default: m.QwkSearchPreferencesCard })),
+)
+
+function LazySection({ children }: { children: React.ReactNode }) {
+  return (
+    <React.Suspense fallback={<div className="py-6 text-center text-sm text-muted-foreground">Loading QwkSearch settings...</div>}>
+      {children}
+    </React.Suspense>
+  )
+}
 
 const LLM_PROVIDERS = [
   {
@@ -242,30 +264,44 @@ const themeColors: Record<string, { primary: string; secondary: string }> = {
   "pastel-dreams": { primary: "#a78bfa", secondary: "#e9d8fd" }
 }
 
-const navItems = [
+export const settingsNavItems = [
   { name: "General", icon: Key, value: "general" },
   { name: "Config UI", icon: SlidersHorizontal, value: "configui" },
   { name: "LLM", icon: Brain, value: "llm" },
+  { name: "QwkSearch Account", icon: Search, value: "qwksearch" },
+  { name: "Research Agent", icon: Sparkles, value: "research" },
   { name: "Brokers", icon: TrendingUp, value: "brokers" },
   { name: "Data", icon: Database, value: "data" },
   { name: "Teams", icon: Users, value: "teams" },
   { name: "Third-Party Sync", icon: Database, value: "sync" },
 ]
 
-export function SettingsDialog({
-  trigger,
-  open: controlledOpen,
-  onOpenChange,
+/**
+ * All settings sections with their navigation. Rendered full page at
+ * `/settings` (`fullPage`), or inside <SettingsDialog />.
+ */
+export function SettingsPanel({
+  active = true,
+  initialSection = "general",
+  onSectionChange,
+  onClose,
+  fullPage = false,
 }: {
-  trigger?: React.ReactNode
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
+  /** Load the user's settings while true (the dialog passes its open state). */
+  active?: boolean
+  /** The section shown first (a `settingsNavItems` value). */
+  initialSection?: string
+  onSectionChange?: (section: string) => void
+  /** Called before navigating away from settings (closes the dialog). */
+  onClose?: () => void
+  fullPage?: boolean
 }) {
-  const [internalOpen, setInternalOpen] = React.useState(false)
-  const isControlled = controlledOpen !== undefined
-  const open = isControlled ? controlledOpen : internalOpen
-  const setOpen = isControlled ? (onOpenChange ?? (() => {})) : setInternalOpen
-  const [activeSection, setActiveSection] = React.useState("general")
+  const [activeSection, setActiveSectionState] = React.useState(initialSection)
+  useEffect(() => setActiveSectionState(initialSection), [initialSection])
+  const setActiveSection = (section: string) => {
+    setActiveSectionState(section)
+    onSectionChange?.(section)
+  }
   const [settings, setSettings] = useState<any>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -281,6 +317,7 @@ export function SettingsDialog({
   const [kycVerifiedAt, setKycVerifiedAt] = useState<Date | null>(null)
   const [startingKyc, setStartingKyc] = useState(false)
   const { tickerConfig, updateTickerConfig, saving: savingTickerConfig, saveConfig: saveTickerConfig } = useTickerConfig()
+  const router = useRouter()
 
   useEffect(() => {
     const saved = localStorage.getItem("color-theme")
@@ -319,11 +356,11 @@ export function SettingsDialog({
 
   useEffect(() => {
     setMounted(true)
-    if (open) {
+    if (active) {
       fetchSettings()
       fetchKycStatus()
     }
-  }, [open])
+  }, [active])
 
   const fetchSettings = async () => {
     setLoading(true)
@@ -515,6 +552,36 @@ export function SettingsDialog({
     <div className="space-y-6">
       <PremiumUpgrade />
 
+      {/* Investor Survey Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <ClipboardList className="h-5 w-5" />
+            <CardTitle>Investor Survey</CardTitle>
+          </div>
+          <CardDescription>
+            Help us understand your investment background so we can tailor the AI Broker experience to your needs.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            The survey covers your role, portfolio size, familiarity with prediction markets and AI-driven
+            trading, and your expectations for pricing. It takes about 3 minutes and is optional.
+          </p>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              onClose?.()
+              router.push("/survey?returnTo=/settings")
+            }}
+          >
+            <ClipboardList className="mr-2 h-4 w-4" />
+            Complete Investor Survey
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* KYC Verification Section */}
       <Card>
         <CardHeader>
@@ -617,6 +684,27 @@ export function SettingsDialog({
             </a>
             , a secure identity verification platform.
           </p>
+        </CardContent>
+      </Card>
+
+      {/* Investor Survey Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <ClipboardList className="h-5 w-5" />
+            <CardTitle>Investor Survey</CardTitle>
+          </div>
+          <CardDescription>
+            Tell us about your investing background so we can tailor AI Broker to you. You can take or retake it any time.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" asChild>
+            <a href="/survey">
+              <ClipboardList className="mr-2 h-4 w-4" />
+              Take the survey
+            </a>
+          </Button>
         </CardContent>
       </Card>
 
@@ -803,6 +891,7 @@ export function SettingsDialog({
           </p>
         </CardContent>
       </Card>
+
     </div>
   )
 
@@ -1221,6 +1310,10 @@ export function SettingsDialog({
         return renderConfigUISection()
       case "llm":
         return renderLLMSection()
+      case "qwksearch":
+        return <LazySection><QwkSearchAccountCard /></LazySection>
+      case "research":
+        return <LazySection><QwkSearchPreferencesCard /></LazySection>
       case "brokers":
         return renderBrokersSection()
       case "data":
@@ -1234,7 +1327,150 @@ export function SettingsDialog({
     }
   }
 
-  const activeSectionName = navItems.find(item => item.value === activeSection)?.name || "Settings"
+  const activeSectionName = settingsNavItems.find(item => item.value === activeSection)?.name || "Settings"
+
+  const saveButton = (
+    <Button onClick={handleSave} disabled={saving} size="sm">
+      <Save className="mr-2 h-4 w-4" />
+      {saving ? "Saving..." : "Save"}
+    </Button>
+  )
+
+  const mobileNav = (
+    <div className="flex md:hidden overflow-x-auto px-2 pb-2 gap-1">
+      {settingsNavItems.map((item) => (
+        <button
+          key={item.value}
+          onClick={() => setActiveSection(item.value)}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+            activeSection === item.value
+              ? "bg-primary text-primary-foreground"
+              : "bg-muted hover:bg-muted/80"
+          }`}
+        >
+          <item.icon className="h-3.5 w-3.5" />
+          {item.name}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (fullPage) {
+    return (
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col md:flex-row md:gap-6 md:p-6">
+        <nav className="hidden w-56 shrink-0 md:block" aria-label="Settings sections">
+          <h1 className="mb-4 px-3 text-2xl font-semibold">Settings</h1>
+          <ul className="space-y-1">
+            {settingsNavItems.map((item) => (
+              <li key={item.value}>
+                <button
+                  onClick={() => setActiveSection(item.value)}
+                  aria-current={activeSection === item.value ? "page" : undefined}
+                  className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                    activeSection === item.value
+                      ? "bg-accent font-medium text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                  }`}
+                >
+                  <item.icon className="h-4 w-4" />
+                  <span>{item.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <main className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-10 flex shrink-0 flex-col border-b bg-background">
+            <div className="flex h-14 items-center justify-between gap-2 px-4 md:px-0">
+              <h2 className="text-lg font-semibold">
+                <span className="md:hidden">Settings · </span>
+                {activeSectionName}
+              </h2>
+              {saveButton}
+            </div>
+            {mobileNav}
+          </header>
+          <div className="flex flex-1 flex-col gap-4 p-4 md:px-0">
+            {renderContent()}
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  return (
+    <SidebarProvider className="items-start">
+      <Sidebar collapsible="none" className="hidden md:flex">
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {settingsNavItems.map((item) => (
+                  <SidebarMenuItem key={item.name}>
+                    <SidebarMenuButton
+                      onClick={() => setActiveSection(item.value)}
+                      isActive={activeSection === item.value}
+                    >
+                      <item.icon />
+                      <span>{item.name}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+      <main className="flex h-[600px] flex-1 flex-col overflow-hidden">
+        <header className="flex shrink-0 flex-col border-b">
+          <div className="flex h-14 items-center gap-2 px-4">
+            <div className="flex items-center justify-between w-full">
+              <Breadcrumb>
+                <BreadcrumbList>
+                  <BreadcrumbItem className="hidden md:block">
+                    <BreadcrumbLink asChild>
+                      <Link href={`/settings?section=${activeSection}`} onClick={() => onClose?.()}>Settings</Link>
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator className="hidden md:block" />
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>{activeSectionName}</BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+              {saveButton}
+            </div>
+          </div>
+          {mobileNav}
+        </header>
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+          {renderContent()}
+        </div>
+      </main>
+    </SidebarProvider>
+  )
+}
+
+/**
+ * Settings in a dialog. The app's own entry points open the full page at
+ * `/settings` instead; this stays for callers that need settings in place.
+ */
+export function SettingsDialog({
+  trigger,
+  open: controlledOpen,
+  onOpenChange,
+  initialSection = "general",
+}: {
+  trigger?: React.ReactNode
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** The section shown when the dialog opens (a `settingsNavItems` value). */
+  initialSection?: string
+}) {
+  const [internalOpen, setInternalOpen] = React.useState(false)
+  const isControlled = controlledOpen !== undefined
+  const open = isControlled ? controlledOpen : internalOpen
+  const setOpen = isControlled ? (onOpenChange ?? (() => {})) : setInternalOpen
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -1248,72 +1484,7 @@ export function SettingsDialog({
         <DialogDescription className="sr-only">
           Customize your settings here.
         </DialogDescription>
-        <SidebarProvider className="items-start">
-          <Sidebar collapsible="none" className="hidden md:flex">
-            <SidebarContent>
-              <SidebarGroup>
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {navItems.map((item) => (
-                      <SidebarMenuItem key={item.name}>
-                        <SidebarMenuButton
-                          onClick={() => setActiveSection(item.value)}
-                          isActive={activeSection === item.value}
-                        >
-                          <item.icon />
-                          <span>{item.name}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            </SidebarContent>
-          </Sidebar>
-          <main className="flex h-[600px] flex-1 flex-col overflow-hidden">
-            <header className="flex shrink-0 flex-col border-b">
-              <div className="flex h-14 items-center gap-2 px-4">
-                <div className="flex items-center justify-between w-full">
-                  <Breadcrumb>
-                    <BreadcrumbList>
-                      <BreadcrumbItem className="hidden md:block">
-                        <BreadcrumbLink href="#">Settings</BreadcrumbLink>
-                      </BreadcrumbItem>
-                      <BreadcrumbSeparator className="hidden md:block" />
-                      <BreadcrumbItem>
-                        <BreadcrumbPage>{activeSectionName}</BreadcrumbPage>
-                      </BreadcrumbItem>
-                    </BreadcrumbList>
-                  </Breadcrumb>
-                  <Button onClick={handleSave} disabled={saving} size="sm">
-                    <Save className="mr-2 h-4 w-4" />
-                    {saving ? "Saving..." : "Save"}
-                  </Button>
-                </div>
-              </div>
-              {/* Mobile navigation tabs */}
-              <div className="flex md:hidden overflow-x-auto px-2 pb-2 gap-1">
-                {navItems.map((item) => (
-                  <button
-                    key={item.value}
-                    onClick={() => setActiveSection(item.value)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
-                      activeSection === item.value
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted hover:bg-muted/80"
-                    }`}
-                  >
-                    <item.icon className="h-3.5 w-3.5" />
-                    {item.name}
-                  </button>
-                ))}
-              </div>
-            </header>
-            <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
-              {renderContent()}
-            </div>
-          </main>
-        </SidebarProvider>
+        <SettingsPanel active={open} initialSection={initialSection} onClose={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   )

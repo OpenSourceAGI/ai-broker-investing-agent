@@ -15,7 +15,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Progress } from "@/components/ui/progress"
 import { MarkdownRenderer } from "@/components/investing/shared/markdown-renderer"
-import { demoStrategies, Strategy } from "@/lib/demo-data"
+import { Strategy } from "@/lib/demo-data"
+import {
+  BACKTESTABLE_STRATEGIES,
+  BACKTESTABLE_STRATEGY_IDS,
+  CUSTOM_TECHNICAL_STRATEGIES,
+} from "@/lib/technical-strategies"
 import {
   Play,
   Pause,
@@ -51,7 +56,82 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination"
 import { setStateInURL } from "@/lib/utils"
-import { BacktestPanel, type ChartTradeSignal } from "@/components/investing/backtest-panel"
+import { readJson } from "@/lib/api/read-json"
+
+interface TradeSignal {
+  date: string
+  time: number
+  action: 'BUY' | 'SELL'
+  price: number
+}
+
+interface BacktestResult {
+  strategyName: string
+  strategyId: string
+  finalValue: number
+  totalReturn: number
+  totalReturnPercent: number
+  totalTrades: number
+  winningTrades: number
+  losingTrades: number
+  winRate: number
+  sharpeRatio?: number
+  maxDrawdown: number
+  trustScore: number | null
+  trustReliable: boolean
+  trustReason: string
+  signals: TradeSignal[]
+}
+
+const CUSTOM_STRATEGY_IDS = new Set<string>(CUSTOM_TECHNICAL_STRATEGIES.map(({ id }) => id))
+
+// Every strategy the backtest route can run, available before the catalog
+// request returns (and if it fails).
+const BUILTIN_STRATEGIES: Strategy[] = BACKTESTABLE_STRATEGIES.map(({ id, name, description }) => ({
+  id,
+  name,
+  description,
+  provider: 'builtin',
+  author: CUSTOM_STRATEGY_IDS.has(id) ? 'AI Broker (Pine port)' : 'Indicator TS',
+  likes: 0,
+  script_type: 'strategy',
+}))
+
+// Built-in ids are known statically; third-party sources are flagged by the
+// catalog (only hedge-fund-technicals replays over daily bars).
+const isBacktestable = (strategy: Strategy) =>
+  BACKTESTABLE_STRATEGY_IDS.has(strategy.id) || strategy.backtestable === true
+
+function TrustScoreBadge({ result }: { result: BacktestResult }) {
+  if (result.trustScore === null || result.trustScore === undefined) {
+    return (
+      <Badge variant="outline" className="text-xs" title="Trust needs at least two closed trades with different returns">
+        Trust: n/a
+      </Badge>
+    )
+  }
+  const score = result.trustScore
+  const tone = !result.trustReliable
+    ? 'border-yellow-500 text-yellow-600 dark:text-yellow-400'
+    : score >= 2
+      ? 'border-green-500 text-green-600 dark:text-green-400'
+      : score > 0
+        ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+        : 'border-red-500 text-red-600 dark:text-red-400'
+  return (
+    <Badge
+      variant="outline"
+      className={`text-xs ${tone}`}
+      title={
+        result.trustReliable
+          ? 'Trust = mean / std of per-trade returns × √trades'
+          : `Fewer than 25 closed trades (${result.totalTrades}), so treat this score as weak`
+      }
+    >
+      Trust: {score.toFixed(2)}{result.trustReliable ? '' : ' (low sample)'}
+    </Badge>
+  )
+}
 
 interface StrategiesTabProps {
   symbol?: string;
@@ -69,21 +149,25 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
   const [activeTab, setActiveTab] = useState("debate-analyst")
 
   // -- Strategies Tab State --
-  const [strategies, setStrategies] = useState<Strategy[]>(demoStrategies)
+  const [strategies, setStrategies] = useState<Strategy[]>(BUILTIN_STRATEGIES)
   const [sortOption, setSortOption] = useState<'likes' | 'name' | 'pnl'>('likes')
+  const [catalogFilter, setCatalogFilter] = useState<'backtestable' | 'third-party' | 'tradingview'>('backtestable')
   const [selectedStrategyForModal, setSelectedStrategyForModal] = useState<Strategy | null>(null)
   const [loadingDetails, setLoadingDetails] = useState<boolean>(false)
   const [currentPage, setCurrentPage] = useState(1)
   const ITEMS_PER_PAGE = 9
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [backtestParams, setBacktestParams] = useState({
+    startDate: '2022-01-01',
+    endDate: '2024-12-01',
+    initialCapital: 100000,
+  })
   const [selectedStrategies, setSelectedStrategies] = useState<string[]>([])
-  const [selectedBacktestSignals, setSelectedBacktestSignals] = useState<ChartTradeSignal[]>([])
-
-  // Backtest trades belong to the stock they were run on. The backtest panel
-  // unmounts when another tab is open, so clear them here when the stock changes.
-  useEffect(() => {
-    setSelectedBacktestSignals([])
-  }, [selectedStock])
+  const [backtestResults, setBacktestResults] = useState<BacktestResult[]>([])
+  const [isBacktesting, setIsBacktesting] = useState(false)
+  const [backtestError, setBacktestError] = useState<string | null>(null)
+  const [backtestSkipped, setBacktestSkipped] = useState<{ strategyId: string; reason: string }[]>([])
+  const [selectedBacktestSignals, setSelectedBacktestSignals] = useState<TradeSignal[]>([])
 
   // -- Agent Data State --
   const [loadingAgent, setLoadingAgent] = useState(false)
@@ -118,6 +202,9 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
           const newStrategies: Strategy[] = scripts.map((script: any) => ({
             id: script.url || Math.random().toString(36).substring(7),
             name: script.name || 'Unnamed Strategy',
+            provider: script.provider,
+            backtestable: script.backtestable,
+            provenance: script.provenance,
             description: '', // Description is not loaded initially
             todayPnL: 0,
             last7DaysPnL: 0,
@@ -176,6 +263,8 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
             ...strategy,
             description: details.description,
             source: details.source,
+            provider: details.provider,
+            provenance: details.provenance,
           }
           setSelectedStrategyForModal(updatedStrategy)
           setStrategies(prev => prev.map(s => s.id === strategyId ? updatedStrategy : s))
@@ -188,19 +277,31 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
     }
   }
 
-  const sortedStrategies = [...strategies].sort((a, b) => {
+  const backtestableStrategies = strategies.filter(isBacktestable)
+  const thirdPartyStrategies = strategies.filter((s) => s.provider === 'third-party')
+
+  const sortedStrategies = strategies.filter((s) =>
+    catalogFilter === 'backtestable'
+      ? isBacktestable(s)
+      : catalogFilter === 'third-party'
+        ? s.provider === 'third-party'
+        : !isBacktestable(s) && s.provider !== 'third-party'
+  ).sort((a, b) => {
     if (sortOption === 'likes') {
       return (b.likes || 0) - (a.likes || 0)
     } else if (sortOption === 'name') {
       return a.name.localeCompare(b.name)
     } else {
-      return b.last30DaysPnL - a.last30DaysPnL
+      return (b.last30DaysPnL || 0) - (a.last30DaysPnL || 0)
     }
   })
 
 
 
   const handleStrategyToggle = (strategyId: string) => {
+    // Only strategies the backtest route can run are selectable.
+    const strategy = strategies.find((s) => s.id === strategyId)
+    if (!strategy || !isBacktestable(strategy)) return
     setSelectedStrategies(prev =>
       prev.includes(strategyId)
         ? prev.filter(id => id !== strategyId)
@@ -209,10 +310,55 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
   }
 
   const handleSelectAll = () => {
-    if (selectedStrategies.length === strategies.length) {
+    if (selectedStrategies.length === backtestableStrategies.length) {
       setSelectedStrategies([])
     } else {
-      setSelectedStrategies(strategies.map(s => s.id))
+      setSelectedStrategies(backtestableStrategies.map(s => s.id))
+    }
+  }
+
+  const runBacktest = async () => {
+    if (selectedStrategies.length === 0) {
+      setBacktestError('Please select at least one strategy')
+      return
+    }
+    if (!Number.isFinite(backtestParams.initialCapital) || backtestParams.initialCapital <= 0) {
+      setBacktestError('Initial capital must be a positive number')
+      return
+    }
+
+    setIsBacktesting(true)
+    setBacktestError(null)
+    setBacktestSkipped([])
+    setSelectedBacktestSignals([])
+
+    try {
+      const response = await fetch('/api/backtest-technical', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          symbol: selectedStock,
+          startDate: backtestParams.startDate,
+          endDate: backtestParams.endDate,
+          initialCapital: backtestParams.initialCapital,
+          strategyIds: selectedStrategies,
+        }),
+      })
+
+      const data = await readJson(response)
+
+      if (data.success) {
+        setBacktestResults(data.results)
+        setBacktestSkipped(data.skipped ?? [])
+      } else {
+        setBacktestError(data.error || 'Backtest failed')
+      }
+    } catch (error: any) {
+      setBacktestError(error.message || 'Failed to run backtest')
+    } finally {
+      setIsBacktesting(false)
     }
   }
 
@@ -574,17 +720,167 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
         {/* --- Tab 3: Algo Strategies (Existing Logic) --- */}
         <TabsContent value="algo-strategies" className="space-y-4 mt-4">
           <Card className="p-6">
-            <BacktestPanel symbol={selectedStock} onShowSignals={setSelectedBacktestSignals} />
+            {/* Backtest Controls */}
+            <div className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-4">
+                {/* Note: Symbol is global now, but kept display consistent with previous design if needed, 
+                            though simpler to just use the global selectedStock for backtest params too. */}
+                <div>
+                  <Label htmlFor="startDate">Start Date</Label>
+                  <Input
+                    id="startDate"
+                    type="date"
+                    value={backtestParams.startDate}
+                    onChange={(e) => setBacktestParams({ ...backtestParams, startDate: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="endDate">End Date</Label>
+                  <Input
+                    id="endDate"
+                    type="date"
+                    value={backtestParams.endDate}
+                    onChange={(e) => setBacktestParams({ ...backtestParams, endDate: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="capital">Initial Capital</Label>
+                  <Input
+                    id="capital"
+                    type="number"
+                    value={backtestParams.initialCapital}
+                    onChange={(e) => setBacktestParams({ ...backtestParams, initialCapital: parseInt(e.target.value) })}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <Label>Select Strategies to Backtest for {selectedStock}</Label>
+                  <Button variant="outline" size="sm" onClick={handleSelectAll}>
+                    {selectedStrategies.length === backtestableStrategies.length ? 'Deselect All' : 'Select All'}
+                  </Button>
+                </div>
+                <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-4 max-h-60 overflow-y-auto border rounded-lg p-4">
+                  {backtestableStrategies
+                    .map((strategy) => (
+                      <div
+                        key={strategy.id}
+                        className="flex items-center space-x-2"
+                      >
+                        <Checkbox
+                          id={`strategy-${strategy.id}`}
+                          checked={selectedStrategies.includes(strategy.id)}
+                          onCheckedChange={() => handleStrategyToggle(strategy.id)}
+                        />
+                        <label
+                          htmlFor={`strategy-${strategy.id}`}
+                          className="flex flex-col space-y-1 text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                        >
+                          <span>{strategy.name}</span>
+                        </label>
+                      </div>
+                    ))}
+                </div>
+                <div className="text-sm text-muted-foreground mt-2">
+                  {selectedStrategies.length} strateg{selectedStrategies.length === 1 ? 'y' : 'ies'} selected
+                </div>
+              </div>
+
+              {backtestError && (
+                <div className="p-4 border border-red-500 bg-red-50 dark:bg-red-950 rounded-lg text-red-600 dark:text-red-400">
+                  {backtestError}
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <Button onClick={runBacktest} disabled={isBacktesting} size="lg">
+                  {isBacktesting ? (
+                    <>
+                      <Activity className="h-4 w-4 mr-2 animate-spin" />
+                      Running Backtest...
+                    </>
+                  ) : (
+                    <>
+                      <TrendingUp className="h-4 w-4 mr-2" />
+                      Run Backtest
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {backtestSkipped.length > 0 && (
+                <div className="border rounded-lg p-4 text-sm" role="status">
+                  <h3 className="font-semibold mb-2">Not run ({backtestSkipped.length})</h3>
+                  <ul className="space-y-1 text-muted-foreground">
+                    {backtestSkipped.map(({ strategyId, reason }) => (
+                      <li key={strategyId}>
+                        <span className="font-medium text-foreground">
+                          {strategies.find(s => s.id === strategyId)?.name ?? strategyId}
+                        </span>
+                        : {reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {backtestResults.length > 0 && (
+                <div className="border rounded-lg p-4">
+                  <h3 className="font-semibold mb-4">Backtest Results - {selectedStock}</h3>
+                  <div className="text-sm text-muted-foreground mb-4">
+                    Period: {backtestParams.startDate} to {backtestParams.endDate} | Initial Capital: ${backtestParams.initialCapital.toLocaleString()}
+                    <br />
+                    <span className="italic">Click on a strategy below to display buy/sell indicators on the chart above</span>
+                    {selectedBacktestSignals.length > 0 && (
+                      <span className="ml-4 text-primary font-medium">
+                        • {selectedBacktestSignals.length} trade signals displayed
+                      </span>
+                    )}
+                  </div>
+                  <div className="space-y-2 max-h-96 overflow-y-auto">
+                    {backtestResults.map((result, index) => (
+                      <div
+                        key={`${result.strategyId}-${index}`}
+                        onClick={() => setSelectedBacktestSignals(result.signals)}
+                        className={`flex items-center justify-between p-3 rounded-lg transition-colors cursor-pointer border-2 ${selectedBacktestSignals === result.signals
+                          ? 'bg-primary/10 border-primary'
+                          : 'bg-muted border-transparent hover:bg-muted/80 hover:border-muted-foreground/20'
+                          }`}
+                      >
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <div className="font-medium">{index + 1}. {result.strategyName}</div>
+                            <Badge variant={result.totalReturnPercent >= 0 ? 'default' : 'destructive'}>
+                              {result.totalReturnPercent >= 0 ? '+' : ''}{result.totalReturnPercent.toFixed(2)}%
+                            </Badge>
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            Trades: {result.totalTrades} | Win Rate: {result.winRate.toFixed(1)}% |
+                            {result.sharpeRatio !== undefined && result.sharpeRatio !== null && ` Sharpe: ${result.sharpeRatio.toFixed(2)} |`} Max DD: {result.maxDrawdown.toFixed(2)}%
+                          </div>
+                          <div className="mt-1">
+                            <TrustScoreBadge result={result} />
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className={`text-lg font-bold ${result.totalReturnPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                            ${result.finalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </div>
+                          <div className={`text-xs ${result.totalReturnPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                            {result.totalReturnPercent >= 0 ? '+' : ''}${result.totalReturn.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </Card>
 
           {/* Strategy List Card */}
           <div className="space-y-4">
-            <div>
-              <h3 className="font-semibold">TradingView strategy library</h3>
-              <p className="text-sm text-muted-foreground">
-                Community Pine scripts for reference. They are not converted to TypeScript, so they can't be backtested above.
-              </p>
-            </div>
             <div className="flex gap-2">
               <Select value={sortOption} onValueChange={(v: any) => setSortOption(v as any)}>
                 <SelectTrigger className="w-[180px]">
@@ -596,8 +892,25 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
                 </SelectContent>
               </Select>
 
+              <Select
+                value={catalogFilter}
+                onValueChange={(v) => {
+                  setCatalogFilter(v as 'backtestable' | 'third-party' | 'tradingview')
+                  setCurrentPage(1)
+                }}
+              >
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Catalog" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="backtestable">Backtestable ({backtestableStrategies.length})</SelectItem>
+                  <SelectItem value="third-party">Third-party sources ({thirdPartyStrategies.length})</SelectItem>
+                  <SelectItem value="tradingview">TradingView library (view only)</SelectItem>
+                </SelectContent>
+              </Select>
+
               <Button variant="outline" size="sm" onClick={handleSelectAll}>
-                {selectedStrategies.length === strategies.length ? 'Deselect All' : 'Select All'}
+                {selectedStrategies.length === backtestableStrategies.length ? 'Deselect All' : 'Select All'}
               </Button>
             </div>
 
@@ -615,28 +928,44 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
                             </Badge>
                           )}
 
+                          {strategy.provider === 'third-party' && (
+                            <Badge variant="outline" className="text-xs">
+                              Third-party · {strategy.provenance?.venue}
+                            </Badge>
+                          )}
                           <span className="font-bold text-xs">{strategy.author || 'N/A'}</span>
-                          <span className="font-semibold text-xs">{new Date(strategy.created || "")?.toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: '2-digit',
-                            year: 'numeric',
-                          })
-                          }</span>
+                          {strategy.created && (
+                            <span className="font-semibold text-xs">{new Date(strategy.created).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: '2-digit',
+                              year: 'numeric',
+                            })}</span>
+                          )}
 
                         </div>
                         <h3 className="text-lg font-bold mb-1">{strategy.name}</h3>
                       </div>
                       <div className="flex items-center gap-2">
 
-                        <Checkbox
-                          id={`card-checkbox-${strategy.id}`}
-                          checked={selectedStrategies.includes(strategy.id)}
-                          onCheckedChange={(checked) => {
-                            handleStrategyToggle(strategy.id)
-                          }}
-                          onClick={(e) => e.stopPropagation()}
-                          className="ml-2 h-5 w-5"
-                        />
+                        {isBacktestable(strategy) ? (
+                          <Checkbox
+                            id={`card-checkbox-${strategy.id}`}
+                            checked={selectedStrategies.includes(strategy.id)}
+                            onCheckedChange={() => {
+                              handleStrategyToggle(strategy.id)
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="ml-2 h-5 w-5"
+                          />
+                        ) : strategy.provider === 'third-party' ? (
+                          <Badge variant="outline" className="text-xs" title="Replay demo only: run `bun run demo:strategy-signals` in packages/investing">
+                            Replay demo
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-xs" title="This TradingView script can't be backtested here yet">
+                            View only
+                          </Badge>
+                        )}
                       </div>
                     </div>
 
@@ -890,6 +1219,27 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
                   </div>
                 )}
 
+                {selectedStrategyForModal?.provenance && (
+                  <div>
+                    <h3 className="text-lg font-semibold mb-3">Provenance</h3>
+                    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+                      <dt className="text-muted-foreground">Upstream</dt>
+                      <dd className="font-mono text-xs break-all">third-party-trading-bots/{selectedStrategyForModal.provenance.upstream}</dd>
+                      <dt className="text-muted-foreground">License</dt>
+                      <dd>{selectedStrategyForModal.provenance.license}</dd>
+                      <dt className="text-muted-foreground">Fidelity</dt>
+                      <dd>{selectedStrategyForModal.provenance.fidelity}</dd>
+                      <dt className="text-muted-foreground">Venue</dt>
+                      <dd>{selectedStrategyForModal.provenance.venue}</dd>
+                    </dl>
+                    {selectedStrategyForModal.provenance.backtest === 'replay-demo' && (
+                      <p className="mt-3 text-sm text-muted-foreground">
+                        Replay demo only: run <code>bun run demo:strategy-signals</code> in packages/investing to see it drive the agent pipeline.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {selectedStrategyForModal?.source && (
                   <div>
                     <h3 className="text-lg font-semibold mb-3">Source Code</h3>
@@ -899,7 +1249,7 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
                   </div>
                 )}
 
-                {selectedStrategyForModal?.id && !selectedStrategyForModal.id.startsWith('demo-') && (
+                {selectedStrategyForModal?.id && selectedStrategyForModal.provider === 'tradingview' && (
                   <div className="flex justify-end">
                     <Button
                       variant="outline"

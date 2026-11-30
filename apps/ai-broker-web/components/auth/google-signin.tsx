@@ -5,8 +5,13 @@ import { Button } from "@/components/ui/button"
 import { signIn, useSession } from "@/lib/auth/client"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
+import { consumeSurveyPrompt } from "@/lib/survey/prompt"
 
-export function GoogleSignIn() {
+/**
+ * `redirectTo` is a same-site path to go to once signed in instead of the
+ * default destination (used by the native app's sign-in handoff).
+ */
+export function GoogleSignIn({ redirectTo }: { redirectTo?: string | null } = {}) {
   const { data: session } = useSession()
   const router = useRouter()
   const [isLocalhost, setIsLocalhost] = useState(false)
@@ -15,20 +20,11 @@ export function GoogleSignIn() {
   useEffect(() => {
     const checkUserAndRedirect = async () => {
       if (session?.user) {
-        // Check if user has completed the survey
-        try {
-          const response = await fetch('/api/user/check-survey')
-          const data = await response.json()
-
-          if (data.hasCompletedSurvey) {
-            router.push("/")
-          } else {
-            router.push("/survey")
-          }
-        } catch (error) {
-          console.error("Error checking survey status:", error)
-          router.push("/survey")
+        if (redirectTo) {
+          window.location.replace(redirectTo)
+          return
         }
+        router.push((await consumeSurveyPrompt()) ? "/survey" : "/")
       }
     }
 
@@ -37,20 +33,23 @@ export function GoogleSignIn() {
     if (typeof window !== "undefined") {
       setIsLocalhost(window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
     }
-  }, [session, router])
+  }, [session, router, redirectTo])
+
+  // Back to this page after the provider round-trip, keeping redirectTo.
+  const loginCallbackURL = redirectTo ? `/login?redirectTo=${encodeURIComponent(redirectTo)}` : "/login"
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true)
     await signIn.social({
       provider: "google",
-      callbackURL: "/survey",
+      callbackURL: loginCallbackURL,
     })
   }
 
   const handleDevLogin = async () => {
     setIsLoading(true)
     await signIn.anonymous({
-      callbackURL: "/survey",
+      callbackURL: loginCallbackURL,
     })
   }
 

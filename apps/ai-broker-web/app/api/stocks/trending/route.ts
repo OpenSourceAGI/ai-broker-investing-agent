@@ -1,8 +1,10 @@
 // Trending Stocks API Route
 import { NextRequest, NextResponse } from 'next/server';
-import YahooFinance from 'yahoo-finance2';
+import { createYahooFinance } from '@/packages/investing/src/stocks/yahoo-finance-wrapper';
+import { getAdminDB } from '@/lib/admin/db';
+import { filterHiddenQuotes, getHiddenStockSymbolsSafe } from '@/lib/admin/listings';
 
-const yahooFinance = new YahooFinance();
+const yahooFinance = createYahooFinance();
 
 export async function GET(request: NextRequest) {
     try {
@@ -10,12 +12,14 @@ export async function GET(request: NextRequest) {
         const region = searchParams.get('region') || 'US';
 
         const result = await yahooFinance.trendingSymbols(region);
+        // Symbols an admin hid from the public lists (admin → Stocks).
+        const quotes = filterHiddenQuotes(result.quotes as any[], await getHiddenStockSymbolsSafe(getAdminDB));
 
         return NextResponse.json({
             success: true,
             region,
-            count: result.quotes?.length || 0,
-            data: result.quotes,
+            count: quotes.length,
+            data: quotes,
             timestamp: new Date().toISOString()
         });
     } catch (error: any) {

@@ -44,6 +44,10 @@ export const env = createEnv({
         OPENAI_API_KEY: z.string().optional(),
         GOOGLE_API_KEY: z.string().optional(),
 
+        // QwkSearch deployment the Research Agent's "Sign in with QwkSearch"
+        // talks to (lib/qwksearch); defaults to https://qwksearch.com.
+        QWKSEARCH_ORIGIN: z.string().optional(),
+
         NODE_ENV: z
             .enum(['development', 'test', 'production'])
             .default('development'),
@@ -52,6 +56,9 @@ export const env = createEnv({
         NEXT_PUBLIC_APP_URL: z.string().optional(),
         NEXT_PUBLIC_APP_DOMAIN: z.string().optional(),
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: z.string().optional(),
+        // Amplitude analytics + Session Replay (lib/analytics/amplitude.ts)
+        NEXT_PUBLIC_AMPLITUDE_API_KEY: z.string().optional(),
+        NEXT_PUBLIC_AMPLITUDE_REPLAY_SAMPLE_RATE: z.string().optional(),
     },
     runtimeEnv: {
         CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
@@ -70,10 +77,13 @@ export const env = createEnv({
         GROQ_API_KEY: process.env.GROQ_API_KEY,
         OPENAI_API_KEY: process.env.OPENAI_API_KEY,
         GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
+        QWKSEARCH_ORIGIN: process.env.QWKSEARCH_ORIGIN,
         NODE_ENV: process.env.NODE_ENV,
         NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
         NEXT_PUBLIC_APP_DOMAIN: process.env.NEXT_PUBLIC_APP_DOMAIN,
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
+        NEXT_PUBLIC_AMPLITUDE_API_KEY: process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY,
+        NEXT_PUBLIC_AMPLITUDE_REPLAY_SAMPLE_RATE: process.env.NEXT_PUBLIC_AMPLITUDE_REPLAY_SAMPLE_RATE,
     },
     skipValidation: !!process.env.SKIP_ENV_VALIDATION,
     emptyStringAsUndefined: true,

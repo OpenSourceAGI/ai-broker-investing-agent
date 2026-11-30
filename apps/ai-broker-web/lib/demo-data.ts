@@ -11,7 +11,17 @@ export interface Agent {
 export interface Strategy {
   id: string
   name: string
+  provider?: 'builtin' | 'tradingview' | 'third-party'
+  /** False when /api/backtest-technical cannot run it; undefined means runnable. */
+  backtestable?: boolean
+  provenance?: { upstream: string; license: string; fidelity: string; venue: string; backtest: string }
   description?: string
+  source?: string
+  author?: string
+  created?: string
+  likes?: number
+  last30DaysPnL?: number
+  script_type?: string
   status?: string
   performance?: number
 }
