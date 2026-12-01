@@ -8,7 +8,8 @@ export function buildUrl(baseUrl, pathTemplate, pathParams = {}) {
   for (const [key, value] of Object.entries(pathParams)) {
     url = url.replace(`{${key}}`, encodeURIComponent(String(value)));
   }
-  return new URL(url, baseUrl).toString();
+  // Join rather than resolve: `new URL('/x', 'https://host/api')` drops `/api`.
+  return new URL(`${baseUrl.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`).toString();
 }
 
 /**
