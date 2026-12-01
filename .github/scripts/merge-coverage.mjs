@@ -25,7 +25,12 @@ function workspaceDirs() {
   );
 
   return workspaces.flatMap((pattern) => {
-    // Every glob in this repo is a single `<dir>/*` level.
+    // A literal path (`apps/ai-broker-web`) is a workspace itself.
+    if (!pattern.endsWith("/*")) {
+      return fs.existsSync(path.join(repoRoot, pattern)) ? [pattern] : [];
+    }
+
+    // Every other glob in this repo is a single `<dir>/*` level.
     const parent = pattern.replace(/\/\*$/, "");
     const parentPath = path.join(repoRoot, parent);
     if (!fs.existsSync(parentPath)) return [];

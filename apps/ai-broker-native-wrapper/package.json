@@ -27,10 +27,14 @@
     "docker:build:android": "bash scripts/build-docker.sh --android",
     "docker:build:ios-core": "bash scripts/build-docker.sh --ios-core",
     "docker:build:all": "bash scripts/build-docker.sh --all",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2"
+    "@tauri-apps/cli": "^2",
+    "@vitest/coverage-v8": "^3.2.7",
+    "vitest": "^3.2.7"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

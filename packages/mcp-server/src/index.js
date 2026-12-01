@@ -125,7 +125,9 @@ server.tool('get_user_settings', {
 // Save user settings
 server.tool('post_user_settings', {
   description: 'Save user settings',
-  parameters: z.object({}),
+  parameters: z.object({
+    requestBody: z.unknown().optional().describe('Request body')
+  }),
   execute: async (params) => {
     const toolConfig = toolConfigMap.get('post_user_settings');
     const result = await executeRequest(toolConfig, params, apiConfig);
