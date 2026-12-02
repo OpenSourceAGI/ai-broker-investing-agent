@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest"
-import { intervalForSpan, visibleWindow, warmupSeconds } from "../chart-zoom"
+import {
+  clampLogicalRange,
+  intervalForSpan,
+  logicalRangesEqual,
+  shiftLogicalRangeAfterPrepend,
+  visibleWindow,
+  warmupSeconds,
+} from "../chart-zoom"
 
 const DAY = 86_400
 
@@ -42,5 +49,45 @@ describe("visibleWindow", () => {
   it("returns null for no bars or an empty window", () => {
     expect(visibleWindow([], { from: 0, to: 1 }, now)).toBeNull()
     expect(visibleWindow(times, { from: 5, to: 5 }, now)).toBeNull()
+  })
+})
+
+describe("clampLogicalRange", () => {
+  it("returns null with no bars", () => {
+    expect(clampLogicalRange({ from: 0, to: 10 }, 0)).toBeNull()
+  })
+
+  it("fills the width when the window is wider than the series", () => {
+    expect(clampLogicalRange({ from: -20, to: 150 }, 100)).toEqual({ from: 0, to: 99 })
+  })
+
+  it("caps a right overshoot at the last bar, keeping the span", () => {
+    // Window of 20 bars ending past the series → slide left onto the last bar.
+    expect(clampLogicalRange({ from: 90, to: 110 }, 100)).toEqual({ from: 79, to: 99 })
+  })
+
+  it("caps a left overshoot at the first bar, keeping the span", () => {
+    expect(clampLogicalRange({ from: -10, to: 10 }, 100)).toEqual({ from: 0, to: 20 })
+  })
+
+  it("leaves an in-bounds window alone", () => {
+    expect(clampLogicalRange({ from: 10, to: 40 }, 100)).toEqual({ from: 10, to: 40 })
+  })
+})
+
+describe("logicalRangesEqual", () => {
+  it("treats tiny float drift as equal", () => {
+    expect(logicalRangesEqual({ from: 1, to: 2 }, { from: 1 + 1e-6, to: 2 })).toBe(true)
+    expect(logicalRangesEqual({ from: 1, to: 2 }, { from: 1.5, to: 2 })).toBe(false)
+  })
+})
+
+describe("shiftLogicalRangeAfterPrepend", () => {
+  it("shifts both edges by the number of prepended bars", () => {
+    expect(shiftLogicalRangeAfterPrepend({ from: 5, to: 25 }, 40)).toEqual({ from: 45, to: 65 })
+  })
+
+  it("is a no-op when nothing was prepended", () => {
+    expect(shiftLogicalRangeAfterPrepend({ from: 5, to: 25 }, 0)).toEqual({ from: 5, to: 25 })
   })
 })

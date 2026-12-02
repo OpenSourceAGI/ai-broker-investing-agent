@@ -11,7 +11,15 @@ import { toTradeMarkers, type TradeMarkerInput } from "@/lib/chart-trade-markers
 import { type IChartApi, type Time, type LogicalRange } from "lightweight-charts"
 import grab from 'grab-url';
 import { readJson } from "@/lib/api/read-json"
-import { intervalForSpan, visibleWindow, warmupSeconds } from "@/lib/chart-zoom"
+import {
+  FILL_TIME_SCALE,
+  clampLogicalRange,
+  intervalForSpan,
+  logicalRangesEqual,
+  shiftLogicalRangeAfterPrepend,
+  visibleWindow,
+  warmupSeconds,
+} from "@/lib/chart-zoom"
 
 interface DynamicStockChartProps {
   symbol: string
@@ -78,6 +86,9 @@ export function DynamicStockChart({
   const [paneLayout, setPaneLayout] = useState<{ top: number; height: number }[]>([])
   const [chartType, setChartType] = useState<ChartType>("candlestick")
   const [selectedRange, setSelectedRange] = useState(initialRange)
+  // Bar size requested by the range buttons (or the caller). Kept in state so
+  // picking 1D/5Y actually changes the interval sent to the historical API.
+  const [chartInterval, setChartInterval] = useState(interval)
   const [secondaryData, setSecondaryData] = useState<Record<string, ChartData[]>>({})
   const [chartData, setChartData] = useState<ChartData[]>([])
   const [loadingData, setLoadingData] = useState(false)
@@ -107,7 +118,7 @@ export function DynamicStockChart({
       try {
         const json = await grab('stocks/historical/' + symbol, {
           range: selectedRange,
-          interval
+          interval: chartInterval,
         })
 
         if (json.error) {
@@ -142,9 +153,9 @@ export function DynamicStockChart({
       }
     }
 
-    // Fetch data whenever symbol, selectedRange, or interval changes
+    // Fetch data whenever symbol, selectedRange, or bar size changes
     fetchInitialData()
-  }, [symbol, selectedRange, interval])
+  }, [symbol, selectedRange, chartInterval])
 
   // Initialize indicators from URL or Default
   useEffect(() => {
@@ -253,6 +264,10 @@ export function DynamicStockChart({
     console.log("[DynamicStockChart] Loading more data prior to", currentOldestDate.toISOString());
     setLoadingMore(true);
 
+    // Capture the view before older bars shift logical indices, so the same
+    // dates stay on screen after the prepend.
+    const priorRange = chartApiRef.current?.timeScale().getVisibleLogicalRange() ?? null
+
     try {
       const endDate = currentOldestTime;
       // One more year of daily/weekly bars, or a span the intraday sizes can
@@ -288,7 +303,21 @@ export function DynamicStockChart({
         if (uniqueNew.length > 0) {
           // Combine and Sort
           const combined = [...uniqueNew, ...chartData].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          applyingZoom.current = true
           setChartData(combined);
+          if (priorRange) {
+            const shifted = shiftLogicalRangeAfterPrepend(priorRange, uniqueNew.length)
+            requestAnimationFrame(() => {
+              try {
+                chartApiRef.current?.timeScale().setVisibleLogicalRange(shifted)
+              } catch {
+                // Chart may have remounted; the default view is fine.
+              }
+              requestAnimationFrame(() => { applyingZoom.current = false })
+            })
+          } else {
+            applyingZoom.current = false
+          }
         }
       }
     } catch (e) {
@@ -347,14 +376,22 @@ export function DynamicStockChart({
           applyingZoom.current = true
           // Replacing the series re-runs the indicator memos against the new
           // bars, so RSI/MACD/etc. are recomputed at the zoomed resolution.
-          setChartData(rebased.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()))
+          const sorted = rebased.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+          setChartData(sorted)
           // Once the new bars are drawn, put the view back on the zoomed
           // window. Without this the chart keeps the old bar indices, which
           // point at a different stretch of the new data. The chart API comes
-          // from onInit: the <Chart> ref is only its container div.
+          // from onInit: the <Chart> ref is only its container div. Cap `to`
+          // at the latest bar so we never restore into empty future.
+          const lastSec = Math.floor(new Date(sorted[sorted.length - 1].date).getTime() / 1000)
+          const restoreTo = Math.min(Math.ceil(toSec), lastSec)
+          const restoreFrom = Math.min(Math.floor(fromSec), restoreTo - 1)
           requestAnimationFrame(() => {
             try {
-              chartApiRef.current?.timeScale().setVisibleRange({ from: Math.floor(fromSec) as Time, to: Math.ceil(toSec) as Time })
+              chartApiRef.current?.timeScale().setVisibleRange({
+                from: restoreFrom as Time,
+                to: restoreTo as Time,
+              })
             } catch {
               // The range can be outside the new bars; the default view is fine.
             }
@@ -381,18 +418,27 @@ export function DynamicStockChart({
       zoomFetchTimer.current = null
     }
 
-    const visible = visibleWindow(times as number[], range, Date.now() / 1000)
+    // Keep the series filling the pane: no empty gutters past either end of
+    // the loaded bars (fixLeftEdge/fixRightEdge usually prevent this; the
+    // clamp is the safety net for programmatic setVisibleRange overshoots).
+    const clamped = clampLogicalRange(range, chartData.length)
+    if (!clamped) return
+    if (!logicalRangesEqual(range, clamped)) {
+      chartApiRef.current?.timeScale().setVisibleLogicalRange(clamped)
+      return
+    }
+
+    const visible = visibleWindow(times as number[], clamped, Date.now() / 1000)
     if (!visible) return
     const { fromSec, toSec } = visible
     const spanDays = (toSec - fromSec) / 86400
 
     const nextInterval = intervalForSpan(spanDays)
-    // Blank space on the left worth more than a couple of bars: load it.
-    const gapOnLeft = range.from < -2
-    if (nextInterval === loadedInterval.current && !gapOnLeft) {
-      // Close to the left edge but not past it: prefetch the previous stretch.
-      const barsBefore = Math.floor(range.from)
-      if (barsBefore < 50) fetchMoreData(times[0] as number);
+    // Near the oldest loaded bar: prefetch earlier history so panning left
+    // (and zooming out against a fixed left edge) stays filled.
+    const nearLeftEdge = clamped.from < 50
+    if (nextInterval === loadedInterval.current) {
+      if (nearLeftEdge) fetchMoreData(times[0] as number);
       return
     }
 
@@ -418,12 +464,18 @@ export function DynamicStockChart({
 
   // Drop any pending zoom work when the symbol or requested range changes.
   useEffect(() => {
-    loadedInterval.current = interval
+    loadedInterval.current = chartInterval
+    lastZoomRequest.current = ""
     return () => {
       if (zoomFetchTimer.current) clearTimeout(zoomFetchTimer.current)
       zoomFetchController.current?.abort()
     }
-  }, [symbol, selectedRange, interval])
+  }, [symbol, selectedRange, chartInterval])
+
+  // Keep local bar-size state in sync if the caller changes the interval prop.
+  useEffect(() => {
+    setChartInterval(interval)
+  }, [interval])
 
   const { markers: tradeMarkers, outside: tradesOutside } = useMemo(
     () => toTradeMarkers(tradeSignals ?? [], chartData.map((d, i) => ({ date: d.date, time: times[i] as number }))),
@@ -584,7 +636,7 @@ export function DynamicStockChart({
 
   useEffect(() => {
     setFitKey(key => key + 1)
-  }, [symbol, selectedRange, interval, activeTags.length, showVolume, chartType, collapsedPanes.size])
+  }, [symbol, selectedRange, chartInterval, activeTags.length, showVolume, chartType, collapsedPanes.size])
 
   /**
    * The panes stacked under the price chart, in render order: volume first when
@@ -673,7 +725,12 @@ export function DynamicStockChart({
       horzLines: { color: "#2a2a2a" },
     },
     crosshair: { mode: 1 },
+    // Also set on <TimeScale options>; chart-level copy covers the first paint
+    // before the TimeScale child mounts.
+    timeScale: { ...FILL_TIME_SCALE },
   }), [])
+
+  const timeScaleOptions = useMemo(() => ({ ...FILL_TIME_SCALE }), [])
 
   const candlestickOptions = {
     upColor: "#22c55e",
@@ -726,7 +783,10 @@ export function DynamicStockChart({
                   variant={selectedRange === range.value ? "default" : "outline"}
                   size="sm"
                   className="h-7 px-2 text-xs flex items-center gap-1.5"
-                  onClick={() => setSelectedRange(range.value)}
+                  onClick={() => {
+                    setSelectedRange(range.value)
+                    setChartInterval(range.interval)
+                  }}
                 >
                   <span className="font-medium">{range.label}</span>
                   {perfFormatted && (
@@ -760,7 +820,15 @@ export function DynamicStockChart({
               {tradesOutside} of {tradeSignals?.length} backtest buy/sell points fall outside this chart&apos;s range.
             </span>
             {selectedRange !== "5y" && (
-              <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => setSelectedRange("5y")}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 text-xs"
+                onClick={() => {
+                  setSelectedRange("5y")
+                  setChartInterval("1wk")
+                }}
+              >
                 Show 5Y
               </Button>
             )}
@@ -872,6 +940,7 @@ export function DynamicStockChart({
             })}
 
             <TimeScale
+              options={timeScaleOptions}
               onVisibleLogicalRangeChange={onVisibleRangeChange}
             >
               {/* Re-fit only on a deliberate change of what is charted. Keying
