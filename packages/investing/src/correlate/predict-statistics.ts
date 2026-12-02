@@ -14,6 +14,10 @@ export type {
   TrainTestSplit,
 } from "./types";
 
+// Platform guard for the optional native binding
+export { isXgbAvailable, loadXgb, XgbUnavailableError } from "./xgb";
+export type { XgbApi } from "./xgb";
+
 // Export training functionality
 export { trainModels, splitTrainTest } from "./xgboost-trainer";
 

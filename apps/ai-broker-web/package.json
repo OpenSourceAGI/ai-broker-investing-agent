@@ -152,9 +152,11 @@
     "vaul": "^1.1.2",
     "vinext": "1.0.0-beta.5",
     "wrangler": "^4.24.0",
-    "xgboost_node": "^0.4.2",
     "yahoo-finance2": "^3.13.0",
     "zod": "4.3.6"
+  },
+  "optionalDependencies": {
+    "xgboost_node": "^0.4.2"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.51.1",

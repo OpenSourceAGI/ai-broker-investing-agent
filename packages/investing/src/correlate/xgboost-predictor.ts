@@ -2,8 +2,8 @@
  * @file xgboost-predictor.ts
  * @description XGBoost model prediction functionality.
  */
-import xgboost from "xgboost_node";
 import { PredictOptions } from "./types";
+import { isXgbAvailable, loadXgb, XgbUnavailableError } from "./xgb";
 
 /**
  * Predicts target variable for future data using the trained XGBoost model
@@ -21,10 +21,14 @@ import { PredictOptions } from "./types";
  *  let predictions = await predictFuture(futureData, options);
  *  console.log(predictions);
  */
-export function predictFuture(
+export async function predictFuture(
   futureData: any[],
   options: PredictOptions
 ): Promise<any[]> {
+  if (!isXgbAvailable()) {
+    throw new XgbUnavailableError();
+  }
+  const xgboost = await loadXgb();
   const { featuresToUse } = options;
 
   // Extract only the required features from future data
@@ -44,11 +48,10 @@ export function predictFuture(
     .filter((row) => row.length > 1 && !!row[0]);
 
   // Make predictions using the XGBoost model
-  return xgboost.predict(featureArray).then((predictions: any[]) => {
-    // Add predictions back to original data objects
-    futureData.forEach((row, i) => {
-      row.predicted = predictions[i];
-    });
-    return futureData;
+  const predictions = await xgboost.predict(featureArray);
+  // Add predictions back to original data objects
+  futureData.forEach((row, i) => {
+    row.predicted = predictions[i];
   });
+  return futureData;
 }

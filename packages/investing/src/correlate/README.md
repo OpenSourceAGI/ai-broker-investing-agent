@@ -43,6 +43,7 @@ correlate/
 ├── README.md                    # This file
 ├── predict-statistics.ts        # Main export file (barrel export)
 ├── types.ts                     # TypeScript interfaces
+├── xgb.ts                       # Platform-guarded xgboost_node loader
 ├── xgboost-trainer.ts          # Model training
 ├── xgboost-predictor.ts        # Making predictions
 ├── metrics.ts                   # Evaluation metrics (RMSE, R²)
@@ -50,12 +51,37 @@ correlate/
 └── rolling-stats.ts            # Time series statistics
 ```
 
+## Platform support
+
+`xgboost_node` is an **optionalDependency** and only publishes native binaries for
+**Linux and macOS**. On Windows, `bun install` / npm skip the package (no
+`EBADPLATFORM`), the investing barrel still imports cleanly, and callers should
+gate correlation with `isXgbAvailable()`:
+
+```typescript
+import { isXgbAvailable, trainModels, XgbUnavailableError } from "./correlate";
+
+if (!isXgbAvailable()) {
+  // Skip XGBoost correlation on Windows; rolling-stats and metrics still work.
+  console.warn("XGBoost unavailable on this platform");
+} else {
+  await trainModels(data, "crop_yield", options);
+}
+```
+
+Calling `trainModels` / `predictFuture` / `saveModel` / `loadModel` without that
+check throws `XgbUnavailableError` instead of crashing at import time.
+
 ## Usage
 
 ### Basic Training Example
 
 ```typescript
-import { trainModels } from "./correlate";
+import { isXgbAvailable, trainModels } from "./correlate";
+
+if (!isXgbAvailable()) {
+  throw new Error("XGBoost requires Linux or macOS");
+}
 
 // Prepare your data
 const data = [
