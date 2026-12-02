@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 
-// Export wiring does not require the unrelated native XGBoost runtime.
-vi.mock("../src/correlate/predict-statistics", () => ({}));
+// correlate/ loads via a guarded dynamic import, so the investing barrel no
+// longer requires mocking xgboost_node for Windows-safe export checks.
 import * as predictionMarkets from "../src/prediction-markets";
 import * as investing from "../src/index";
 

@@ -2,9 +2,9 @@
  * @file xgboost-trainer.ts
  * @description XGBoost model training functionality.
  */
-import xgboost from "xgboost_node";
 import { TrainModelOptions, TrainTestSplit } from "./types";
 import { calculateR2 } from "./metrics";
+import { isXgbAvailable, loadXgb, XgbUnavailableError } from "./xgb";
 
 /**
  * Trains an XGBoost model on preprocessed data and evaluates its performance.
@@ -112,6 +112,11 @@ export async function trainModels(
   targetName: string,
   options: TrainModelOptions
 ): Promise<number> {
+  if (!isXgbAvailable()) {
+    throw new XgbUnavailableError();
+  }
+  const xgboost = await loadXgb();
+
   const {
     xgbParams = {
       verbosity: 0,

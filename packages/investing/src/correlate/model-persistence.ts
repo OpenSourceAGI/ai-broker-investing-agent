@@ -2,7 +2,7 @@
  * @file model-persistence.ts
  * @description Functions for saving and loading trained XGBoost models.
  */
-import xgboost from "xgboost_node";
+import { isXgbAvailable, loadXgb, XgbUnavailableError } from "./xgb";
 
 /**
  * Saves the trained XGBoost model to the specified file path
@@ -16,6 +16,10 @@ import xgboost from "xgboost_node";
  *  await saveModel('./models/my-model.bin');
  */
 export async function saveModel(modelPath: string): Promise<void> {
+  if (!isXgbAvailable()) {
+    throw new XgbUnavailableError();
+  }
+  const xgboost = await loadXgb();
   await xgboost.saveModel(modelPath);
 }
 
@@ -32,5 +36,9 @@ export async function saveModel(modelPath: string): Promise<void> {
  *  await loadModel('./models/my-model.bin');
  */
 export async function loadModel(modelPath: string): Promise<void> {
+  if (!isXgbAvailable()) {
+    throw new XgbUnavailableError();
+  }
+  const xgboost = await loadXgb();
   await xgboost.loadModel(modelPath);
 }
