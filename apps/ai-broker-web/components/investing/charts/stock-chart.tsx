@@ -412,6 +412,8 @@ export function StockChart({ data: initialData, symbol, onRangeChange, tradeSign
     },
     crosshair: { mode: 1 },
     height: 500,
+    // Fill the pane with bars; do not allow empty future past the latest bar.
+    timeScale: { rightOffset: 0, fixLeftEdge: true, fixRightEdge: true },
   }
 
   const candlestickOptions = {
@@ -612,6 +614,7 @@ export function StockChart({ data: initialData, symbol, onRangeChange, tradeSign
           ))}
 
           <TimeScale
+            options={{ rightOffset: 0, fixLeftEdge: true, fixRightEdge: true }}
             onVisibleLogicalRangeChange={onVisibleRangeChange}
           >
             <TimeScaleFitContentTrigger deps={[chartData.length > 0 ? chartData[0].date : 0, activeTags.length, showVolume, chartType]} />

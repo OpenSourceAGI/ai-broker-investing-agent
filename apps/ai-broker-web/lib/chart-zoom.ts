@@ -1,10 +1,24 @@
 /**
  * Pure helpers behind the stock chart's zoom behaviour: which bar size suits
- * a visible window, which dates a visible logical range covers, and how much
- * history to load ahead of a window so indicators are warmed up inside it.
+ * a visible window, which dates a visible logical range covers, how much
+ * history to load ahead of a window so indicators are warmed up inside it,
+ * and how to clamp a logical range so the series fills the chart width
+ * without empty gutters past either end of the loaded bars.
  */
 
 const DAY = 86_400
+
+/**
+ * Time-scale options that keep the series filling the chart width: no empty
+ * gutter before the first bar or after the latest bar (including into the
+ * future). With both edges fixed, lightweight-charts widens bar spacing when
+ * zoomed out so the loaded bars always span the pane.
+ */
+export const FILL_TIME_SCALE = {
+  rightOffset: 0,
+  fixLeftEdge: true,
+  fixRightEdge: true,
+} as const
 
 /**
  * Pick the bar size that suits a visible window of `spanDays`.
@@ -65,4 +79,58 @@ export function visibleWindow(
   )
   if (!Number.isFinite(fromSec) || !Number.isFinite(toSec) || toSec <= fromSec) return null
   return { fromSec, toSec }
+}
+
+/**
+ * Clamp a visible logical range so it stays inside the loaded bars.
+ *
+ * - Cap the future: `to` never past the last bar.
+ * - Cap the past: `from` never before the first bar.
+ * - When the window is wider than the series, return the full series so the
+ *   bars fill the chart width instead of leaving empty side gutters.
+ *
+ * Returns null when there are no bars.
+ */
+export function clampLogicalRange(
+  range: { from: number; to: number },
+  barCount: number,
+): { from: number; to: number } | null {
+  if (barCount <= 0) return null
+  const last = barCount - 1
+  if (last === 0) return { from: 0, to: 0 }
+
+  const span = Math.max(range.to - range.from, 0)
+  // Wider than (or equal to) the series: fill the pane with every bar.
+  if (span >= last) return { from: 0, to: last }
+
+  // Prefer pinning the right edge when the window spills into empty future,
+  // then pin the left edge if that pushed us before the first bar.
+  let to = Math.min(range.to, last)
+  let from = to - span
+  if (from < 0) {
+    from = 0
+    to = Math.min(last, span)
+  }
+  return { from, to }
+}
+
+/** True when two logical ranges match within `epsilon` bar indices. */
+export function logicalRangesEqual(
+  a: { from: number; to: number },
+  b: { from: number; to: number },
+  epsilon = 1e-4,
+): boolean {
+  return Math.abs(a.from - b.from) < epsilon && Math.abs(a.to - b.to) < epsilon
+}
+
+/**
+ * After older bars are prepended, shift a previously visible logical range by
+ * `prepended` so the same dates stay on screen.
+ */
+export function shiftLogicalRangeAfterPrepend(
+  range: { from: number; to: number },
+  prepended: number,
+): { from: number; to: number } {
+  if (prepended <= 0) return range
+  return { from: range.from + prepended, to: range.to + prepended }
 }
