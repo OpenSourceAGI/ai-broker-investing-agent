@@ -268,7 +268,9 @@ export function PredictionMarketsTab() {
         },
         body: JSON.stringify({
           maxMarkets: 1000,
-          syncPriceHistory: true
+          // Markets upsert is the primary goal; price history is opt-in and
+          // processed page-by-page with a wall-time budget on the Worker.
+          syncPriceHistory: false,
         })
       })
       const data = await response.json()

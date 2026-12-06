@@ -1,3 +1,34 @@
+/** Default Gamma page size — keep small so Worker peak memory stays bounded. */
+export const MARKET_PAGE_SIZE = 100;
+
+export type MarketPageMeta = {
+  offset: number;
+  pageIndex: number;
+  pageSize: number;
+  fetchedSoFar: number;
+};
+
+export type MarketPageHandlerResult = void | { stop?: boolean };
+
+export type MarketPageHandler = (
+  markets: any[],
+  meta: MarketPageMeta,
+) => Promise<MarketPageHandlerResult>;
+
+export type ForEachMarketPageOptions = {
+  sortBy?: string;
+  /** Cap on total markets processed. `0` means no cap. */
+  maxMarkets?: number;
+  /** Markets requested per Gamma page (default: MARKET_PAGE_SIZE). */
+  pageSize?: number;
+  onPage: MarketPageHandler;
+};
+
+export type ForEachMarketPageResult = {
+  pages: number;
+  markets: number;
+  stoppedEarly: boolean;
+};
 
 /**
  * Fetches active prediction markets from the Polymarket Gamma API.
@@ -46,7 +77,98 @@ export async function fetchMarkets(
 }
 
 /**
+ * Streams active Polymarket markets page-by-page without accumulating the full
+ * catalog in memory. Prefer this on Cloudflare Workers — holding every Gamma
+ * market payload at once is what OOM'd `/api/polymarket/markets/sync-all`.
+ *
+ * The handler may return `{ stop: true }` to halt early (e.g. wall-time budget).
+ */
+export async function forEachMarketPage(
+  options: ForEachMarketPageOptions,
+): Promise<ForEachMarketPageResult> {
+  const {
+    sortBy = "volume24hr",
+    maxMarkets = 0,
+    pageSize = MARKET_PAGE_SIZE,
+    onPage,
+  } = options;
+
+  let offset = 0;
+  let pageIndex = 0;
+  let fetchedSoFar = 0;
+  let consecutiveErrors = 0;
+  const maxConsecutiveErrors = 3;
+  let stoppedEarly = false;
+  let hasMore = true;
+
+  while (hasMore) {
+    const remaining =
+      maxMarkets > 0 ? Math.max(0, maxMarkets - fetchedSoFar) : pageSize;
+    if (maxMarkets > 0 && remaining === 0) {
+      break;
+    }
+
+    const limit = maxMarkets > 0 ? Math.min(pageSize, remaining) : pageSize;
+
+    let markets: any[];
+    try {
+      markets = await fetchMarkets(limit, sortBy, offset);
+      consecutiveErrors = 0;
+    } catch (error: any) {
+      consecutiveErrors++;
+      console.error(
+        `Error fetching markets batch at offset ${offset} (attempt ${consecutiveErrors}/${maxConsecutiveErrors}):`,
+        error.message,
+      );
+
+      if (consecutiveErrors >= maxConsecutiveErrors) {
+        console.error("Too many consecutive errors, stopping pagination");
+        stoppedEarly = true;
+        break;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      continue;
+    }
+
+    if (!markets || markets.length === 0) {
+      break;
+    }
+
+    const page = maxMarkets > 0 && fetchedSoFar + markets.length > maxMarkets
+      ? markets.slice(0, maxMarkets - fetchedSoFar)
+      : markets;
+
+    const handlerResult = await onPage(page, {
+      offset,
+      pageIndex,
+      pageSize: limit,
+      fetchedSoFar: fetchedSoFar + page.length,
+    });
+
+    fetchedSoFar += page.length;
+    offset += markets.length;
+    pageIndex += 1;
+
+    if (handlerResult?.stop) {
+      stoppedEarly = true;
+      break;
+    }
+
+    if (
+      (maxMarkets > 0 && fetchedSoFar >= maxMarkets) ||
+      markets.length < limit
+    ) {
+      hasMore = false;
+    }
+  }
+
+  return { pages: pageIndex, markets: fetchedSoFar, stoppedEarly };
+}
+
+/**
  * Fetches all active prediction markets from the Polymarket Gamma API using pagination.
+ * Prefer {@link forEachMarketPage} on Workers — this still materializes the full array.
  * @param sortBy - Field to sort results by (default: "volume24hr")
  * @param maxMarkets - Maximum total number of markets to retrieve (default: 1000, set to 0 for unlimited)
  * @returns Array of all market objects from Polymarket
@@ -57,55 +179,15 @@ export async function fetchAllMarkets(
   maxMarkets = 1000,
 ) {
   try {
-    const allMarkets = [];
-    let offset = 0;
-    const limit = 100; // Fetch 100 at a time
-    let hasMore = true;
-    let consecutiveErrors = 0;
-    const maxConsecutiveErrors = 3;
-
-    while (hasMore) {
-      try {
-        const markets = await fetchMarkets(limit, sortBy, offset);
-
-        if (!markets || markets.length === 0) {
-          hasMore = false;
-          break;
-        }
-
-        allMarkets.push(...markets);
-        offset += markets.length;
-        consecutiveErrors = 0; // Reset error counter on success
-
-        // Stop if we've reached the maximum or if we got fewer results than requested
-        if (
-          (maxMarkets > 0 && allMarkets.length >= maxMarkets) ||
-          markets.length < limit
-        ) {
-          hasMore = false;
-        }
-      } catch (error: any) {
-        consecutiveErrors++;
-        console.error(
-          `Error fetching markets batch at offset ${offset} (attempt ${consecutiveErrors}/${maxConsecutiveErrors}):`,
-          error.message,
-        );
-
-        if (consecutiveErrors >= maxConsecutiveErrors) {
-          console.error("Too many consecutive errors, stopping pagination");
-          hasMore = false;
-        } else {
-          // Wait a bit before retrying
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        }
-      }
-    }
-
-    // Trim to maxMarkets if specified
-    if (maxMarkets > 0 && allMarkets.length > maxMarkets) {
-      return allMarkets.slice(0, maxMarkets);
-    }
-
+    const allMarkets: any[] = [];
+    await forEachMarketPage({
+      sortBy,
+      maxMarkets,
+      pageSize: MARKET_PAGE_SIZE,
+      onPage: async (page) => {
+        allMarkets.push(...page);
+      },
+    });
     return allMarkets;
   } catch (error: any) {
     console.error("Fatal error in fetchAllMarkets:", error.message);
