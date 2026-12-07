@@ -46,6 +46,15 @@
       "crypto-wallet": [
         "../../packages/crypto-wallet/src/index.ts"
       ],
+      "prediction-market/components": [
+        "../../packages/prediction-market/src/components/index.ts"
+      ],
+      "prediction-market/orders": [
+        "../../packages/prediction-market/src/orders/index.ts"
+      ],
+      "prediction-market": [
+        "../../packages/prediction-market/src/index.ts"
+      ],
       "fumadocs-mdx:collections/server": [
         "./.source/server.ts"
       ]

@@ -19,6 +19,7 @@ const entitiesEscape = require.resolve("entities/escape");
 
 const investingSrc = path.resolve(monorepoRoot, "packages/investing/src");
 const cryptoWalletSrc = path.resolve(monorepoRoot, "packages/crypto-wallet/src");
+const predictionMarketSrc = path.resolve(monorepoRoot, "packages/prediction-market/src");
 const fumadocsPlugin = await mdx(mdxConfig);
 
 /**
@@ -110,9 +111,8 @@ export default defineConfig({
         images: {
           unoptimized: true,
         },
-        // `investing` and `crypto-wallet` are workspace packages consumed
-        // straight from TypeScript source, so they are compiled with the app.
-        transpilePackages: ["indicatorts", "investing", "crypto-wallet"],
+        // Workspace packages consumed straight from TypeScript source.
+        transpilePackages: ["indicatorts", "investing", "crypto-wallet", "prediction-market"],
         reactStrictMode: true,
       },
     }),
@@ -129,6 +129,9 @@ export default defineConfig({
       "crypto-wallet/send": path.join(cryptoWalletSrc, "send.ts"),
       "crypto-wallet/wallet": path.join(cryptoWalletSrc, "wallet.ts"),
       "crypto-wallet": path.join(cryptoWalletSrc, "index.ts"),
+      "prediction-market/components": path.join(predictionMarketSrc, "components/index.ts"),
+      "prediction-market/orders": path.join(predictionMarketSrc, "orders/index.ts"),
+      "prediction-market": path.join(predictionMarketSrc, "index.ts"),
       "entities/escape": entitiesEscape,
       // Emitted by the fumadocs-mdx Vite plugin into `.source/`.
       "fumadocs-mdx:collections/server": path.join(projectRoot, ".source/server.ts"),

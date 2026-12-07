@@ -40,6 +40,9 @@ export default defineConfig({
       { find: /^crypto-wallet\/send$/, replacement: `${resolve(rootDir, '../../packages/crypto-wallet/src')}/send.ts` },
       { find: /^crypto-wallet\/wallet$/, replacement: `${resolve(rootDir, '../../packages/crypto-wallet/src')}/wallet.ts` },
       { find: /^crypto-wallet$/, replacement: `${resolve(rootDir, '../../packages/crypto-wallet/src')}/index.ts` },
+      { find: /^prediction-market\/components$/, replacement: `${resolve(rootDir, '../../packages/prediction-market/src')}/components/index.ts` },
+      { find: /^prediction-market\/orders$/, replacement: `${resolve(rootDir, '../../packages/prediction-market/src')}/orders/index.ts` },
+      { find: /^prediction-market$/, replacement: `${resolve(rootDir, '../../packages/prediction-market/src')}/index.ts` },
     ],
   },
 })

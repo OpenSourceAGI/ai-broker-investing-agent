@@ -5,7 +5,7 @@ import { Suspense } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Search, Wallet } from "lucide-react"
+import { Search, Sparkles, Wallet } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -38,6 +38,7 @@ const navigationGroups = [
     items: [
       { name: "Analyze Strategy", href: "/stock", icon: GraphChartIcon },
       { name: "Prediction Markets", href: "/predict", icon: PredictCheckboxesIcon },
+      { name: "Internal Markets", href: "/internal-markets", icon: Sparkles },
     ],
   },
   {

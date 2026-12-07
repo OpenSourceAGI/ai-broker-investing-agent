@@ -87,7 +87,7 @@ rule inside a route handler, it is in the wrong file.
 
 | Path | Owns |
 | --- | --- |
-| `app/` | Routes: `dashboard`, `markets`, `stock`, `portfolio`, `predict`, `debate`, `leaders`, `research`, `survey`, `legal`, `admin`, `login`, `docs` |
+| `app/` | Routes: `dashboard`, `markets`, `stock`, `portfolio`, `predict`, `internal-markets`, `debate`, `leaders`, `research`, `survey`, `legal`, `admin`, `login`, `docs` |
 | `app/api/` | Route handlers, including `api/cron/*` and `api/openapi.json` |
 | `components/` | App-local UI (shadcn; see `components.json`) |
 | `lib/` | `auth/`, `db/`, `ai/`, `alpaca/`, `admin/`, `openapi/`, `fumadocs/`, `email/`, `kyc/`, `qwksearch/` |
