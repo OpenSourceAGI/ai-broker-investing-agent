@@ -44,6 +44,7 @@ Cloudflare Workers at [autoinvestment.broker](https://autoinvestment.broker).
 | --- | --- |
 | Trading agents, signals, market data, brokers | `packages/investing` |
 | Prediction markets, cross-venue arbitrage | `packages/investing/src/prediction-markets` |
+| Internally created (Kuest) prediction markets | `packages/prediction-market` |
 | Congress / earnings / CFTC data providers | `packages/fin-data-api` |
 | Crypto wallet UI, Ethereum tools, wallet MCP client | `packages/crypto-wallet` |
 | The typed API client (generated) | `packages/ai-broker-api-client` |
@@ -110,4 +111,5 @@ sits in one tree rather than beside the source.
 | `packages/crypto-wallet` | [.claude/packages/crypto-wallet/CLAUDE.md](.claude/packages/crypto-wallet/CLAUDE.md) |
 | `packages/fin-data-api` | [.claude/packages/fin-data-api/CLAUDE.md](.claude/packages/fin-data-api/CLAUDE.md) |
 | `packages/investing` | [.claude/packages/investing/CLAUDE.md](.claude/packages/investing/CLAUDE.md) |
+| `packages/prediction-market` | [.claude/packages/prediction-market/CLAUDE.md](.claude/packages/prediction-market/CLAUDE.md) |
 | `packages/mcp-server` | [.claude/packages/mcp-server/CLAUDE.md](.claude/packages/mcp-server/CLAUDE.md) |

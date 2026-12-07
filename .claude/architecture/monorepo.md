@@ -64,6 +64,7 @@ script at all (it is generated).
 | --- | --- |
 | `apps/ai-broker-web` | Vitest |
 | `packages/investing` | Vitest (plus `test:debate` for the debate suite) |
+| `packages/prediction-market` | Vitest |
 | `packages/ai-broker-api-client` | Vitest |
 | `packages/fin-data-api` | **Jest** |
 

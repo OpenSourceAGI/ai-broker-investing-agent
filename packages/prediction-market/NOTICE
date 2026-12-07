@@ -1,0 +1,29 @@
+prediction-market
+=================
+
+This package adapts selected modules from:
+
+  https://github.com/kuest/prediction-market
+
+Copyright (c) 2025 Kuest contributors
+
+Licensed under the Kuest Modified MIT License (with Custom Commons Clause).
+See the LICENSE file in this directory.
+
+The Commons Clause requires that production prediction-market / orderbook
+deployments keep the original Kuest on-chain contracts and orderbook modules.
+AI Broker must not replace those addresses or loosen trading/fee risk rules
+when extending this package.
+
+Upstream source map (kuest path → this package):
+
+  src/lib/contracts.ts                 → src/contracts.ts
+  src/lib/network.ts                   → src/network.ts (no window/runtime config)
+  src/lib/constants.ts                 → src/constants.ts
+  src/lib/slug.ts                      → src/slug.ts
+  src/lib/amount-input.ts              → src/amount-input.ts
+  src/lib/trading-fees.ts              → src/trading-fees.ts
+  src/lib/binary-outcome-resolution.ts → src/binary-outcome-resolution.ts
+  src/lib/event-creation.ts            → src/event-creation.ts
+  src/lib/orders/expiration.ts         → src/orders/expiration.ts
+  src/lib/orders/validation.ts         → src/orders/validation.ts

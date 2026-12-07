@@ -43,6 +43,15 @@ The debate suite has its own script because it is slow and network-shaped:
 cd packages/investing && bun run test:debate
 ```
 
+### `packages/prediction-market`
+
+Internally created (operator) markets adapted from
+[kuest/prediction-market](https://github.com/kuest/prediction-market)
+(Kuest MIT+Commons — keep `LICENSE` / `NOTICE`). Authentic CTF/exchange
+addresses, fee math, and order min amounts live here. Do not loosen the
+operator fee-share band (2000–4500 bps) or replace contract addresses. UI:
+`/internal-markets`.
+
 ### `packages/investing/src/prediction-markets`
 
 Prediction-market intelligence (MIT — keep its `LICENSE` file intact). Exposed
