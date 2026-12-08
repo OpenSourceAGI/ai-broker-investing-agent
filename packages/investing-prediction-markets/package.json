@@ -15,13 +15,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./strategies/*": {
-      "types": "./dist/strategies/*.d.ts",
-      "import": "./dist/strategies/*.js"
+    "./strategies/kalshi-momentum": {
+      "types": "./dist/strategies/kalshi-momentum.d.ts",
+      "import": "./dist/strategies/kalshi-momentum.js"
     },
-    "./execution/*": {
-      "types": "./dist/execution/*.d.ts",
-      "import": "./dist/execution/*.js"
+    "./strategies/gabagool": {
+      "types": "./dist/strategies/gabagool.d.ts",
+      "import": "./dist/strategies/gabagool.js"
+    },
+    "./strategies/btc15m-fusion": {
+      "types": "./dist/strategies/btc15m-fusion.d.ts",
+      "import": "./dist/strategies/btc15m-fusion.js"
+    },
+    "./strategies/copy-trade-sizing": {
+      "types": "./dist/strategies/copy-trade-sizing.d.ts",
+      "import": "./dist/strategies/copy-trade-sizing.js"
     },
     "./execution/paper": {
       "types": "./dist/execution/paper.d.ts",

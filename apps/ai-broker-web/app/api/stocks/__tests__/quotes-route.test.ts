@@ -8,16 +8,11 @@ import { NextRequest } from 'next/server'
 
 vi.mock('investing-stocks', () => ({
   getQuotes: vi.fn(),
-}))
-vi.mock('investing-stocks', () => ({
   yahooFinanceWrapper: { getHistorical: vi.fn() },
-}))
-vi.mock('investing-stocks', () => ({
   quoteCacheService: { saveHistoricalQuotes: vi.fn() },
 }))
 
-import { getQuotes } from 'investing-stocks'
-import { yahooFinanceWrapper } from 'investing-stocks'
+import { getQuotes, yahooFinanceWrapper } from 'investing-stocks'
 import { GET } from '../quotes/route'
 
 const mockGetQuotes = getQuotes as unknown as ReturnType<typeof vi.fn>

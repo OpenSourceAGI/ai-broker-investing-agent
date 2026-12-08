@@ -2,7 +2,7 @@ import {
   DEFAULT_KALSHI_MOMENTUM_CONFIG,
   createKalshiMomentumState,
   evaluateKalshiMomentumTick,
-} from 'investing-prediction-markets/strategies/kalshi-momentum';
+} from 'investing-prediction-markets';
 import type { BacktestStrategy } from "../strategy";
 import type { Action } from "../types";
 
