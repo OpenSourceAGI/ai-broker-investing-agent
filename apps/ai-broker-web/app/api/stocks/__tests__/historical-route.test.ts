@@ -17,8 +17,6 @@ vi.mock('investing-stocks', () => ({
   FinnhubWrapper: class {
     getHistoricalData = getHistoricalData
   },
-}))
-vi.mock('investing-stocks', () => ({
   quoteCacheService: {
     getCachedHistoricalQuotes: vi.fn(),
     saveHistoricalQuotes: vi.fn(),

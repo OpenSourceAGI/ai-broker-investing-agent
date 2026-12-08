@@ -39,10 +39,15 @@ vi.mock('investing-db', () => {
       update: () => chain(() => []),
       delete: () => chain(() => []),
     },
+    // Schema tables are accessed as `schema.stockQuoteCache` etc.; vitest
+    // rejects undefined named exports on a mocked module.
+    stockQuoteCache: { symbol: 'symbol' },
+    stockHistoricalQuotes: { symbol: 'symbol' },
+    stockFundamentals: { symbol: 'symbol' },
   }
 })
 
-import { QuoteCacheService, QUOTE_CACHE_TTL } from 'investing-stocks'
+import { QuoteCacheService, QUOTE_CACHE_TTL } from '@/packages/investing-stocks/src/quote-cache-service'
 
 const service = new QuoteCacheService()
 

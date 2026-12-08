@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   yahooGetChartQuote: vi.fn(),
 }))
 
-vi.mock('investing-stocks', () => ({
+vi.mock('@/packages/investing-stocks/src/quote-cache-service', () => ({
   quoteCacheService: {
     getCachedQuote: mocks.getCachedQuote,
     saveQuoteToCache: mocks.saveQuoteToCache,
@@ -28,19 +28,19 @@ vi.mock('investing-stocks', () => ({
 vi.mock('investing-alpaca', () => ({
   getAlpacaMCPClient: () => ({ getQuote: mocks.alpacaGetQuote }),
 }))
-vi.mock('investing-stocks', () => ({
+vi.mock('@/packages/investing-stocks/src/yahoo-finance-wrapper', () => ({
   yahooFinanceWrapper: {
     getQuote: mocks.yahooGetQuote,
     getChartQuote: mocks.yahooGetChartQuote,
     getHistorical: vi.fn(),
   },
 }))
-vi.mock('investing-stocks', () => ({
+vi.mock('@/packages/investing-stocks/src/finnhub-wrapper', () => ({
   finnhub: { getQuote: vi.fn(), getHistoricalData: vi.fn() },
   FinnhubWrapper: class {},
 }))
 
-import { getQuote } from 'investing-stocks'
+import { getQuote } from '@/packages/investing-stocks/src/unified-quote-service'
 
 beforeEach(() => {
   vi.clearAllMocks()
