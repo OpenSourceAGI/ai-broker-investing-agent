@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getLeaders } from '@/packages/investing/src/prediction'
+import { getLeaders } from 'investing-prediction'
 
 export async function GET(request: NextRequest) {
   try {

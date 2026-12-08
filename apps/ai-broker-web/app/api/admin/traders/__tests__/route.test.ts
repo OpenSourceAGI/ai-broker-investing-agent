@@ -18,9 +18,9 @@ vi.mock('@/lib/admin/traders', async (importOriginal) => ({
   loadTopTraders,
   countTradersBySource,
 }))
-vi.mock('@/packages/investing/src/prediction', () => ({ syncLeaderboard }))
-vi.mock('@/packages/investing/src/leaders/zulu', () => ({ syncZuluTraders }))
-vi.mock('@/packages/investing/src/leaders/nvsty-leaders', () => ({ syncCopyTradingLeadersOrders }))
+vi.mock('investing-prediction', () => ({ syncLeaderboard }))
+vi.mock('investing-leaders', () => ({ syncZuluTraders }))
+vi.mock('investing-leaders', () => ({ syncCopyTradingLeadersOrders }))
 
 import { assertAdmin } from '@/lib/auth/admin'
 import { jsonRequest } from '../../../__tests__/helpers/fake-db'

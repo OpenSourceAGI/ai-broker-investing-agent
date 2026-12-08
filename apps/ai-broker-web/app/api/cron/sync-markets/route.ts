@@ -3,7 +3,7 @@ import {
   deactivateExpiredMarkets,
   syncLeaderboard,
   syncMarketsIncremental
-} from '@/packages/investing/src/prediction'
+} from 'investing-prediction'
 import { auth } from '@/lib/auth'
 import { isCronRequest } from '@/lib/auth/cron'
 import { headers } from 'next/headers'

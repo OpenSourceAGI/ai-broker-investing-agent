@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRealTimeData, getHistoricalData } from "@/packages/investing/src/live-data/dukascopy-client";
+import { getRealTimeData, getHistoricalData } from "investing/live-data/dukascopy-client";
 import { db } from "@/lib/db";
-import { dukascopyIndexCache } from "@/packages/investing/src/db/schema";
+import { dukascopyIndexCache } from "investing-db";
 import { eq } from "drizzle-orm";
 
 export const runtime = "nodejs";

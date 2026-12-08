@@ -7,9 +7,9 @@
  * `app/api/backtest-technical/route.ts` is long-only, so only long entries and
  * long exits become actions.
  */
-import { evaluateBbRsiBreakout } from '@/packages/investing/src/stocks/strategies/bb-rsi-breakout'
-import { evaluateEmaCrossover } from '@/packages/investing/src/stocks/strategies/ema-crossover'
-import { evaluateAevciStrategy } from '@/packages/investing/src/stocks/strategies/adaptive-efficiency-conviction'
+import { evaluateBbRsiBreakout } from 'investing-stocks'
+import { evaluateEmaCrossover } from 'investing-stocks'
+import { evaluateAevciStrategy } from 'investing-stocks'
 import { CUSTOM_TECHNICAL_STRATEGIES } from '@/lib/technical-strategies'
 
 export interface BacktestAsset {

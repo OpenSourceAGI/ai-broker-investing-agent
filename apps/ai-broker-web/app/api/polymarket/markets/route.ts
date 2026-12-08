@@ -7,7 +7,7 @@ import {
   searchMarketsInDB,
   saveMarkets,
   calculatePriceChanges,
-} from "@/packages/investing/src/prediction";
+} from "investing-prediction";
 
 // Helper to safely parse JSON or return array
 function safeParseArray(value: any, splitter: string | null = null) {

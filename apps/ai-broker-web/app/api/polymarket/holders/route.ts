@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/packages/investing/src/db";
+import { db } from "investing-db";
 import {
   polymarketHolders,
   polymarketMarkets,
-} from "@/packages/investing/src/db/schema";
+} from "investing-db";
 import {
   fetchMarketHolders,
   fetchMarketDetails,
   saveHolders,
-} from "@/packages/investing/src/prediction";
+} from "investing-prediction";
 import { eq, asc } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";

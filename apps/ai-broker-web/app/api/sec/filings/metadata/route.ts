@@ -1,6 +1,6 @@
 // SEC Filing Metadata API Route
 import { NextRequest, NextResponse } from 'next/server';
-import { Downloader } from '@/packages/investing/src/stocks/sec-filing-api';
+import { Downloader } from 'investing-stocks';
 
 const downloader = new Downloader('Investment Prediction Agent', 'api@example.com');
 

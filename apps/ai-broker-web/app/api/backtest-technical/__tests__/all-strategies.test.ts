@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/packages/investing/src/stocks/yahoo-finance-wrapper", () => ({
+vi.mock("investing-stocks", () => ({
   yahooFinance: {
     getHistorical: vi.fn(),
   },
 }));
 
-import { yahooFinance } from "@/packages/investing/src/stocks/yahoo-finance-wrapper";
+import { yahooFinance } from "investing-stocks";
 import { BACKTESTABLE_STRATEGIES } from "@/lib/technical-strategies";
 import { POST } from "../route";
 

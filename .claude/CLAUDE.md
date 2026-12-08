@@ -42,8 +42,8 @@ Cloudflare Workers at [autoinvestment.broker](https://autoinvestment.broker).
 
 | You want to change… | Go to |
 | --- | --- |
-| Trading agents, signals, market data, brokers | `packages/investing` |
-| Prediction markets, cross-venue arbitrage | `packages/investing/src/prediction-markets` |
+| Trading agents, signals, market data, brokers | `packages/investing-*` (umbrella: `packages/investing`) |
+| Prediction markets, cross-venue arbitrage | `packages/investing-prediction-markets` |
 | Internally created (Kuest) prediction markets | `packages/prediction-market` |
 | Congress / earnings / CFTC data providers | `packages/fin-data-api` |
 | Crypto wallet UI, Ethereum tools, wallet MCP client | `packages/crypto-wallet` |
@@ -67,7 +67,7 @@ bun run test                   # turbo run test
 bun run test:coverage          # per-workspace coverage, merged to coverage/lcov.info
 bun run type-check             # tsc --noEmit everywhere
 
-bunx turbo run test --filter=investing     # much faster while iterating
+bunx turbo run test --filter=investing --filter=investing-*     # much faster while iterating
 ```
 
 Database and deploy commands live in

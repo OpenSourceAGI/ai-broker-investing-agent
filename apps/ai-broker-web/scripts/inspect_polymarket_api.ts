@@ -1,7 +1,7 @@
 import {
   fetchMarkets,
   fetchMarketsDashboard,
-} from "../../../packages/investing/src/prediction/polymarket";
+} from "investing-prediction";
 
 async function main() {
   try {

@@ -10,7 +10,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
-import { cleanCompanyName } from "@/packages/investing/src/stocks/stock-names"
+import { cleanCompanyName } from "investing-stocks"
 import { ChangeIcon } from "./change-icon"
 import { getStockLogoUrl } from "./utils"
 import { showPercentSign } from "./constants"

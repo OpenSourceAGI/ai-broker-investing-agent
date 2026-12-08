@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getMarketDebate, saveDebate, getMarkets } from '@/packages/investing/src/prediction'
-import { generateDebateAnalysis } from '@/packages/investing/src/llm/debate-generator'
+import { getMarketDebate, saveDebate, getMarkets } from 'investing-prediction'
+import { generateDebateAnalysis } from 'investing/llm/debate-generator'
 
 export const dynamic = 'force-dynamic'
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { syncZuluTraders } from '@/packages/investing/src/leaders/zulu'
-import { syncLeaderboard, syncLeadersAndCategories } from '@/packages/investing/src/prediction'
+import { syncZuluTraders } from 'investing-leaders'
+import { syncLeaderboard, syncLeadersAndCategories } from 'investing-prediction'
 
 export async function POST() {
   try {

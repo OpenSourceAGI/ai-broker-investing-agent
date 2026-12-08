@@ -197,7 +197,7 @@ export function QuoteView({ symbol: inputSymbol, showBackButton = true, tradeSig
 
         // Import sectors-industries data
         // Format: { sectors: { name: number }, industries: [[id, name, emoji, sectorId], ...] }
-        const sectorsIndustriesData = await import('@/packages/investing/src/stock-names-data/sectors-industries.json')
+        const sectorsIndustriesData = await import('investing-stocks/stock-names-data/sectors-industries.json')
         const industries = sectorsIndustriesData.industries as Array<[number, string, string, number]>
         const sectors = sectorsIndustriesData.sectors as Record<string, number>
 

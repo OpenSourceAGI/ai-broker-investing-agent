@@ -21,7 +21,7 @@ anything that proposes, sizes, or executes a position.
 
 ## Where the logic lives
 
-### `packages/investing`
+### `packages/investing` / `investing-*`
 
 | Directory | What it owns |
 | --- | --- |
@@ -40,7 +40,7 @@ anything that proposes, sizes, or executes a position.
 The debate suite has its own script because it is slow and network-shaped:
 
 ```bash
-cd packages/investing && bun run test:debate
+cd packages/investing-trading-agents && bun run test  # debate suite under src/__tests__
 ```
 
 ### `packages/prediction-market`

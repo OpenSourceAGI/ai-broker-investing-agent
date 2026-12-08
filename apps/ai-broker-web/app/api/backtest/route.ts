@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { yahooFinance } from '@/packages/investing/src/stocks/yahoo-finance-wrapper'
+import { yahooFinance } from 'investing-stocks'
 
 interface BacktestRequest {
   symbol: string

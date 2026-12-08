@@ -13,19 +13,19 @@ import { NextRequest } from 'next/server'
 // fake wrapper closes over has to be hoisted with them.
 const { getHistoricalData } = vi.hoisted(() => ({ getHistoricalData: vi.fn() }))
 
-vi.mock('@/packages/investing/src/stocks/finnhub-wrapper', () => ({
+vi.mock('investing-stocks', () => ({
   FinnhubWrapper: class {
     getHistoricalData = getHistoricalData
   },
 }))
-vi.mock('@/packages/investing/src/stocks/quote-cache-service', () => ({
+vi.mock('investing-stocks', () => ({
   quoteCacheService: {
     getCachedHistoricalQuotes: vi.fn(),
     saveHistoricalQuotes: vi.fn(),
   },
 }))
 
-import { quoteCacheService } from '@/packages/investing/src/stocks/quote-cache-service'
+import { quoteCacheService } from 'investing-stocks'
 import { routeContext } from '../../__tests__/helpers/fake-db'
 import { GET } from '../historical/[symbol]/route'
 

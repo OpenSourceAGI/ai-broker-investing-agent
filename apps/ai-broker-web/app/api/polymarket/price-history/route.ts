@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getPriceHistory, syncPriceHistory } from '@/packages/investing/src/prediction'
+import { getPriceHistory, syncPriceHistory } from 'investing-prediction'
 
 export async function GET(request: NextRequest) {
   try {

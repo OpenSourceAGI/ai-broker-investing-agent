@@ -9,7 +9,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const propagate = vi.fn()
-vi.mock('@/packages/investing/src/trading-agents/graph/trading-graph', () => ({
+vi.mock('investing-trading-agents', () => ({
   TradingAgentsGraph: class {
     propagate = propagate
   },

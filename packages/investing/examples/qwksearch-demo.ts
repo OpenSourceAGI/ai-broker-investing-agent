@@ -7,8 +7,8 @@
  * Run with: tsx examples/qwksearch-demo.ts
  */
 
-import * as qwk from '../src/qwksearch/api-client';
-import type * as Types from '../src/qwksearch/index';
+import * as qwk from 'investing-research';
+import type * as Types from 'investing-research';
 
 var searchResults = await qwk.searchWeb({
     query: {

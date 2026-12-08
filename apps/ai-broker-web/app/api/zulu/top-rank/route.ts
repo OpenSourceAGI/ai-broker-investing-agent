@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getZuluTopByRank } from '@/packages/investing/src/leaders/zulu'
+import { getZuluTopByRank } from 'investing-leaders'
 
 export async function GET(request: NextRequest) {
   try {

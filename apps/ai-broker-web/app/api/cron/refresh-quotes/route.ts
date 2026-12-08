@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getQuotes } from '@/packages/investing/src/stocks/unified-quote-service'
+import { getQuotes } from 'investing-stocks'
 import { auth } from '@/lib/auth'
 import { isCronRequest } from '@/lib/auth/cron'
 import { headers } from 'next/headers'

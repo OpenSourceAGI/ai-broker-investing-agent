@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { syncCopyTradingLeadersOrders } from '@/packages/investing/src/leaders/nvsty-leaders'
+import { syncCopyTradingLeadersOrders } from 'investing-leaders'
 import { auth } from '@/lib/auth'
 import { isCronRequest } from '@/lib/auth/cron'
 import { headers } from 'next/headers'

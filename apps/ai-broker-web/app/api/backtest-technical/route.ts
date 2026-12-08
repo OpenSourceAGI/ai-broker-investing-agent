@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { yahooFinance } from '@/packages/investing/src/stocks/yahoo-finance-wrapper'
+import { yahooFinance } from 'investing-stocks'
 import { STRATEGY_INFOS, type StrategyInfo } from 'indicatorts'
 import {
   BACKTESTABLE_STRATEGY_IDS,
@@ -12,9 +12,9 @@ import { CUSTOM_BACKTEST_STRATEGIES, type BacktestAsset } from '@/lib/custom-bac
 import {
   computeForecasterTrustScore,
   type TrustScoreReason,
-} from '@/packages/investing/src/prediction/analysis/trust-score'
-import { registeredSources, type RegisteredSource } from '@/packages/investing/src/strategy-signals/registry'
-import { replayDailyActions } from '@/packages/investing/src/strategy-signals/replay'
+} from 'investing-prediction'
+import { registeredSources, type RegisteredSource } from 'investing-strategy-signals'
+import { replayDailyActions } from 'investing-strategy-signals'
 
 interface TradeSignal {
   date: string

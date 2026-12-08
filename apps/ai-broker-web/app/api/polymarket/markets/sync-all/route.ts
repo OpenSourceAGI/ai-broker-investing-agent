@@ -3,7 +3,7 @@ import {
   DEFAULT_SYNC_WALL_TIME_MS,
   MARKET_PAGE_SIZE,
   syncAllMarkets,
-} from '@/packages/investing/src/prediction'
+} from 'investing-prediction'
 
 /** Safer default than unlimited — UI already requests 1000. */
 const DEFAULT_MAX_MARKETS = 1000

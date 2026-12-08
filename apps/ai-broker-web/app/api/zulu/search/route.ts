@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { searchZuluTraders } from '@/packages/investing/src/leaders/zulu'
+import { searchZuluTraders } from 'investing-leaders'
 
 export async function GET(request: NextRequest) {
   try {

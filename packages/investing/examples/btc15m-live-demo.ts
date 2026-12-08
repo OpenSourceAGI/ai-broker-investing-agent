@@ -1,9 +1,9 @@
-import { evaluateBtcFusion } from '../src/prediction-markets/strategies/btc15m-fusion'
-import type { BtcProcessorSignal } from '../src/prediction-markets/strategies/btc15m-fusion'
-import { btc15mFusionSource } from '../src/strategy-signals/sources/btc15m-fusion'
-import { MockVenue } from '../src/strategy-signals/venues/mock-venue'
-import { TradingAgentsGraph } from '../src/trading-agents/graph/trading-graph'
-import { ScriptedLLMClient } from '../src/trading-agents/utils/scripted-llm'
+import { evaluateBtcFusion } from 'investing-prediction-markets'
+import type { BtcProcessorSignal } from 'investing-prediction-markets'
+import { btc15mFusionSource } from 'investing-strategy-signals'
+import { MockVenue } from 'investing-strategy-signals'
+import { TradingAgentsGraph } from 'investing-trading-agents'
+import { ScriptedLLMClient } from 'investing-trading-agents'
 
 interface BinanceKline {
   openTime: number

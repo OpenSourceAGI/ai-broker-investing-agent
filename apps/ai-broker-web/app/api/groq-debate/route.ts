@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { TradingAgentsGraph } from '@/packages/investing/src/trading-agents/graph/trading-graph'
-import type { TradingConfig } from '@/packages/investing/src/trading-agents/types'
+import { TradingAgentsGraph } from 'investing-trading-agents'
+import type { TradingConfig } from 'investing-trading-agents'
 import { resolveDebateAnalystUrl } from '@/lib/debate-analyst-url'
 
 interface GroqDebateRequest {

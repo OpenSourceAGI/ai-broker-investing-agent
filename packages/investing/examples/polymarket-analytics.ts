@@ -9,7 +9,7 @@
 import {
   fetchMarketSummary,
   fetchMarketsDashboard,
-} from "../src/prediction";
+} from 'investing-prediction';
 
 // ============================================================================
 // TypeScript Interfaces

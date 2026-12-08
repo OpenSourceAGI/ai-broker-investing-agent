@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createLLM } from '@/packages/investing/src/trading-agents/utils/llm-client'
-import { AgentExecutor, tradingTools } from '@/packages/investing/src/trading-agents/tools/langchain-tools'
-import { TradingConfig } from '@/packages/investing/src/trading-agents/types'
+import { createLLM } from 'investing-trading-agents'
+import { AgentExecutor, tradingTools } from 'investing-trading-agents'
+import { TradingConfig } from 'investing-trading-agents'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60

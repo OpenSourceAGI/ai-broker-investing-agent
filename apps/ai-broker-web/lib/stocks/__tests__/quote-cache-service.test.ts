@@ -14,7 +14,7 @@ const fakeDb = vi.hoisted(() => ({
   conflictCalls: [] as unknown[],
 }))
 
-vi.mock('@/packages/investing/src/db', () => {
+vi.mock('investing-db', () => {
   const chain = (rows: () => unknown[]) => {
     const node: Record<string, unknown> = {}
     for (const m of ['from', 'where', 'limit', 'orderBy', 'values', 'set']) {
@@ -42,7 +42,7 @@ vi.mock('@/packages/investing/src/db', () => {
   }
 })
 
-import { QuoteCacheService, QUOTE_CACHE_TTL } from '@/packages/investing/src/stocks/quote-cache-service'
+import { QuoteCacheService, QUOTE_CACHE_TTL } from 'investing-stocks'
 
 const service = new QuoteCacheService()
 

@@ -1,40 +1,29 @@
-# CLAUDE.md — `investing`
+# CLAUDE.md — `investing` (umbrella)
 
-Published to npm. The heart of the repo: everything that decides *what to
-trade*. The app renders this package; it does not reimplement it.
+`investing` is now an **umbrella** that re-exports the `investing-*` workspace
+packages. Prefer importing the focused package (`investing-stocks`,
+`investing-trading-agents`, …) for new code; existing `investing` / `investing/<subpath>`
+imports keep working via this package.
 
-Read [`../../architecture/trading.md`](../../architecture/trading.md)
-before changing anything that proposes, sizes, or executes a position.
-
-## Public surface
-
-Published consumers normally import from a subpath export. The third-party
-integration tests/demo are an explicit source-level exception: current advertised
-subpath JavaScript targets are missing and the root dist import fails. Import
-source leaves for this assessment, never `src/index.ts` (native module and dotenv
-side effects). No app or published-package integration is claimed.
-
-| Entry | What it gives you |
+| Package | Owns (was under `packages/investing/src/…`) |
 | --- | --- |
-| `investing` | The barrel — db schemas, trading agents, Alpaca client, stocks, prediction, prediction-markets, strategies, leaders, correlation |
-| `investing/trading-agents` | The analyst agent graph |
-| `investing/alpaca` | Broker client |
-| `investing/stocks` | Instrument data and name resolution |
-| `investing/prediction` | Prediction-market sync, analysis, tables |
-| `investing/prediction-markets` | Prediction-market multi-agent analysis, Polymarket/Kalshi clients, cross-platform arbitrage |
-| `investing/constants`, `investing/utils` | Shared constants and helpers |
-| `investing/data/*` | Raw data files, served unbuilt |
+| `investing-core` | `utils/`, shared `TradeSignal` / `StockData` / `StructuredReport` |
+| `investing-db` | `db/` |
+| `investing-alpaca` | `alpaca/` |
+| `investing-stocks` | `stocks/`, `stock-names-data/` |
+| `investing-prediction` | `prediction/` |
+| `investing-prediction-markets` | `prediction-markets/` |
+| `investing-strategy-signals` | `strategy-signals/` |
+| `investing-trading-agents` | `trading-agents/` |
+| `investing-leaders` | `leaders/` |
+| `investing-live-data` | `live-data/` |
+| `investing-correlate` | `correlate/` |
+| `investing-backtest` | `backtest/` |
+| `investing-debate` | `debate-research/`, `llm/` |
+| `investing-research` | `qwksearch/`, `trending-topics/` |
+| `investing-algo` | `algo-stategies/`, `tradingview/` |
+| `investing` | Umbrella re-exports + prediction-market graph adapters |
 
-The additive source surface `src/strategy-signals/index.ts` exports normalized
-signals, proposal selection, validation/risk/execution contracts, sources,
-mappings and mocks. `TradingAgentsGraph` accepts optional fourth-argument
-`GraphOptions` (`llm`, `riskReview`, `riskLimits`, `riskPosture`) and optional
-per-run context (`instrument`, signals, account, evaluation time, event, sources).
-Registered sources are required for executable third-party proposals. Graph and
-agents import contract leaves; no demo export or barrel cycle is allowed.
-
-Adding a new subsystem means adding a subpath export — do not let consumers
-deep-import.
 
 ## Runtime constraint
 

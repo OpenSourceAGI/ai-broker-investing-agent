@@ -7,8 +7,8 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { normalizeBars } from "../src/backtest/bars";
-import { yahooFinance } from "../src/stocks/yahoo-finance-wrapper";
+import { normalizeBars } from 'investing-backtest';
+import { yahooFinance } from 'investing-stocks';
 
 const SYMBOLS = ["AAPL", "MSFT", "SPY"];
 const START = "2022-01-01";

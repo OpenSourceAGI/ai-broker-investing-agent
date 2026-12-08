@@ -31,7 +31,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { callOpenAIResponses } from "../src/prediction-markets/ai/callOpenAI";
+import { callOpenAIResponses } from 'investing-prediction-markets';
 // Type-only import: erased at runtime, so it introduces NO module edge and no
 // load-order concern. The real checker is injected (CLI wires it via dynamic
 // import of the standalone pine-conformance / pine-features leaf modules).
@@ -48,7 +48,11 @@ export const PACKAGE_ROOT = path.resolve(SCRIPT_DIR, "..");
 /** The committed catalog of scraped TradingView strategies. */
 export const DEFAULT_CATALOG_PATH = path.join(
   PACKAGE_ROOT,
-  "src/algo-stategies/algo-strategies.json",
+  "..",
+  "investing-algo",
+  "src",
+  "algo-stategies",
+  "algo-strategies.json",
 );
 /** Ignored staging directory for generated, unreviewed output. Never `src/`. */
 export const STAGING_DIR = path.join(PACKAGE_ROOT, ".pine-convert");

@@ -22,15 +22,15 @@ vi.mock("indicatorts", () => ({
   ),
 }));
 
-vi.mock("@/packages/investing/src/stocks/yahoo-finance-wrapper", () => ({
+vi.mock("investing-stocks", () => ({
   yahooFinance: {
     getHistorical: vi.fn(),
   },
 }));
 
-import { yahooFinance } from "@/packages/investing/src/stocks/yahoo-finance-wrapper";
+import { yahooFinance } from "investing-stocks";
 import { POST } from "../route";
-import reference from "@/packages/investing/test/strategy-signals/golden/hedge-fund-technicals-reference.json";
+import reference from "investing-strategy-signals/test/strategy-signals/golden/hedge-fund-technicals-reference.json";
 
 const mockGetHistorical = yahooFinance.getHistorical as unknown as ReturnType<
   typeof vi.fn

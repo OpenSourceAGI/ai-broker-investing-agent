@@ -65,7 +65,7 @@ Route groups under `app/`: `dashboard`, `markets`, `stock`, `portfolio`,
 
 | Package | Published | What it owns |
 | --- | --- | --- |
-| `investing` | npm | Trading agents, debate research, algo strategies, Alpaca, leaderboards, live data, correlation, prediction-market sync, prediction-market agents and cross-platform arbitrage. The heart of the repo. |
+| `investing` (+ `investing-*`) | npm (umbrella) | Split into `investing-*` packages (stocks, alpaca, prediction, trading-agents, …); `investing` re-exports them. |
 | `crypto-wallet` | — | The crypto wallet ported from crypto-wallet-ai: `<WalletInfo />`, wallet-aware Ethereum LangChain tools, Ethereum MCP client, docs. Consumed from source; backs `/wallet` and `/api/wallet/info`. |
 | `prediction-market` | — | Internally created markets adapted from kuest/prediction-market: authentic contracts, fee/order guards, event-creation helpers, `<InternalMarketsPanel />`. Backs `/internal-markets`. |
 | `fin-data-api` | — | TypeScript port of OpenBB finance APIs: Congress, earnings calendars, CFTC. Zod-validated, Scalar OpenAPI docs. The one Jest workspace. |
