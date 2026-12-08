@@ -6,7 +6,7 @@ import * as relations from "./relations";
 import {
   createD1HttpDriver,
   getD1HttpCredentials,
-} from "../../../../packages/investing/src/db/d1-http";
+} from "investing-db";
 
 const fullSchema = { ...schema, ...relations };
 
@@ -67,4 +67,4 @@ export const db = new Proxy({} as Database, {
 /**
  * Re-export database connection from packages/investing
  */
-export * from "../../../../packages/investing/src/db";
+export * from "investing-db";

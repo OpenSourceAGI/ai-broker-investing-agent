@@ -33,7 +33,7 @@ dependencies on the fly. If a change to `packages/investing` "doesn't show up"
 in the running app, you almost certainly skipped the rebuild:
 
 ```bash
-bunx turbo run build --filter=investing
+bunx turbo run build --filter=investing --filter=investing-*
 ```
 
 One deliberate exception in `turbo.json`: `ai-broker-web#build` overrides
@@ -63,7 +63,7 @@ script at all (it is generated).
 | Workspace | Runner |
 | --- | --- |
 | `apps/ai-broker-web` | Vitest |
-| `packages/investing` | Vitest (plus `test:debate` for the debate suite) |
+| `packages/investing` + `investing-*` | Vitest (plus `test:debate` on trading-agents) |
 | `packages/prediction-market` | Vitest |
 | `packages/ai-broker-api-client` | Vitest |
 | `packages/fin-data-api` | **Jest** |
@@ -71,7 +71,7 @@ script at all (it is generated).
 Iterate inside the workspace — it is far faster than the root run:
 
 ```bash
-bunx turbo run test --filter=investing
+bunx turbo run test --filter=investing --filter=investing-*
 cd packages/investing && bun run test
 ```
 

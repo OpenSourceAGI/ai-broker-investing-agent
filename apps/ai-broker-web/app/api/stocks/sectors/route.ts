@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 // Bundled at build time: Cloudflare Workers has no filesystem to read from at
 // request time.
-import sectorInfo from '@/packages/investing/src/stock-names-data/sector-info.json';
+import sectorInfo from 'investing/stock-names-data/sector-info.json';
 
 interface SectorInfo {
     sector: string;

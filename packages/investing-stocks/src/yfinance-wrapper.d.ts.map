@@ -1,0 +1,1 @@
+{"version":3,"file":"yfinance-wrapper.d.ts","sourceRoot":"","sources":["yfinance-wrapper.ts"],"names":[],"mappings":"AAAA;;;GAGG;AAGH,cAAc,yBAAyB,CAAC;AAGxC,OAAO,EAAE,YAAY,IAAI,aAAa,EAAE,MAAM,yBAAyB,CAAC;AACxE,eAAO,MAAM,QAAQ,uCAAgB,CAAC;AAGtC,OAAO,EAAE,mBAAmB,EAAE,MAAM,yBAAyB,CAAC;AAG9D,eAAe,aAAa,CAAC"}

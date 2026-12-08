@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const syncAllMarkets = vi.hoisted(() => vi.fn())
 
-vi.mock('@/packages/investing/src/prediction', () => ({
+vi.mock('investing-prediction', () => ({
   syncAllMarkets,
   MARKET_PAGE_SIZE: 100,
   DEFAULT_SYNC_WALL_TIME_MS: 25_000,

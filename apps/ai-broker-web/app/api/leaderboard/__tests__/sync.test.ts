@@ -8,8 +8,8 @@ const syncZuluTraders = vi.hoisted(() => vi.fn())
 const syncLeadersAndCategories = vi.hoisted(() => vi.fn())
 const syncLeaderboard = vi.hoisted(() => vi.fn())
 
-vi.mock('@/packages/investing/src/leaders/zulu', () => ({ syncZuluTraders }))
-vi.mock('@/packages/investing/src/prediction', () => ({ syncLeadersAndCategories, syncLeaderboard }))
+vi.mock('investing-leaders', () => ({ syncZuluTraders }))
+vi.mock('investing-prediction', () => ({ syncLeadersAndCategories, syncLeaderboard }))
 
 import { POST } from '../sync/route'
 

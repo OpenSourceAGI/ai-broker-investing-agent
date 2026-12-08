@@ -6,18 +6,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/packages/investing/src/stocks/unified-quote-service', () => ({
+vi.mock('investing-stocks', () => ({
   getQuotes: vi.fn(),
 }))
-vi.mock('@/packages/investing/src/stocks/yahoo-finance-wrapper', () => ({
+vi.mock('investing-stocks', () => ({
   yahooFinanceWrapper: { getHistorical: vi.fn() },
 }))
-vi.mock('@/packages/investing/src/stocks/quote-cache-service', () => ({
+vi.mock('investing-stocks', () => ({
   quoteCacheService: { saveHistoricalQuotes: vi.fn() },
 }))
 
-import { getQuotes } from '@/packages/investing/src/stocks/unified-quote-service'
-import { yahooFinanceWrapper } from '@/packages/investing/src/stocks/yahoo-finance-wrapper'
+import { getQuotes } from 'investing-stocks'
+import { yahooFinanceWrapper } from 'investing-stocks'
 import { GET } from '../quotes/route'
 
 const mockGetQuotes = getQuotes as unknown as ReturnType<typeof vi.fn>

@@ -9,12 +9,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createClient } from '@libsql/client'
 import { drizzle } from 'drizzle-orm/libsql'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
-import { listingControls, polymarketMarkets } from '@/packages/investing/src/db/schema'
+import { listingControls, polymarketMarkets } from 'investing-db'
 import type { AdminDB } from '../db'
 
 const holder = vi.hoisted(() => ({ db: null as unknown }))
 
-vi.mock('@/packages/investing/src/db', () => ({
+vi.mock('investing-db', () => ({
   db: new Proxy(
     {},
     {
@@ -31,7 +31,7 @@ import {
   getMarkets,
   getMarketsByCategory,
   searchMarketsInDB,
-} from '@/packages/investing/src/prediction/db/markets'
+} from 'investing-prediction'
 import { setMarketsPublished } from '../listings'
 
 function createTableSql(table: SQLiteTable): string {

@@ -1,6 +1,6 @@
 // Stock Search API Route
 import { NextRequest, NextResponse } from 'next/server';
-import { createYahooFinance } from '@/packages/investing/src/stocks/yahoo-finance-wrapper';
+import { createYahooFinance } from 'investing-stocks';
 
 const yahooFinance = createYahooFinance();
 

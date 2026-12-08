@@ -14,7 +14,7 @@ const syncLeaderboard = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/env/runtime', () => ({ serverEnv: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession } } }))
 vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }))
-vi.mock('@/packages/investing/src/prediction', () => ({
+vi.mock('investing-prediction', () => ({
   syncMarketsIncremental,
   syncLeadersAndCategories,
   deactivateExpiredMarkets,

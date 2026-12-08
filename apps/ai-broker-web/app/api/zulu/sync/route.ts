@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { syncZuluTraders } from '@/packages/investing/src/leaders/zulu'
+import { syncZuluTraders } from 'investing-leaders'
 import { assertAdmin } from '@/lib/auth/admin'
 import { isCronRequest } from '@/lib/auth/cron'
 

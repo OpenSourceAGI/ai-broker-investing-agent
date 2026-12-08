@@ -5,7 +5,7 @@ import {
   MARKET_PAGE_SIZE,
   saveMarkets,
   syncPriceHistoryForMarkets,
-} from '@/packages/investing/src/prediction'
+} from 'investing-prediction'
 
 export const dynamic = 'force-dynamic'
 

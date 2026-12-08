@@ -1,0 +1,1 @@
+{"version":3,"file":"yfinance-wrapper.js","sourceRoot":"","sources":["yfinance-wrapper.ts"],"names":[],"mappings":"AAAA;;;GAGG;AAEH,0DAA0D;AAC1D,cAAc,yBAAyB,CAAC;AAExC,uFAAuF;AACvF,OAAO,EAAE,YAAY,IAAI,aAAa,EAAE,MAAM,yBAAyB,CAAC;AACxE,MAAM,CAAC,MAAM,QAAQ,GAAG,aAAa,CAAC;AAEtC,sBAAsB;AACtB,OAAO,EAAE,mBAAmB,EAAE,MAAM,yBAAyB,CAAC;AAE9D,iBAAiB;AACjB,eAAe,aAAa,CAAC"}

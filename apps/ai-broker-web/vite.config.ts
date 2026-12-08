@@ -18,6 +18,7 @@ const require = createRequire(import.meta.url);
 const entitiesEscape = require.resolve("entities/escape");
 
 const investingSrc = path.resolve(monorepoRoot, "packages/investing/src");
+const investingStocksSrc = path.resolve(monorepoRoot, "packages/investing-stocks/src");
 const cryptoWalletSrc = path.resolve(monorepoRoot, "packages/crypto-wallet/src");
 const predictionMarketSrc = path.resolve(monorepoRoot, "packages/prediction-market/src");
 const fumadocsPlugin = await mdx(mdxConfig);
@@ -73,8 +74,8 @@ function fumadocsJsonWrap(): Plugin {
  */
 function investingStocksEntry(): Plugin {
   const entries = {
-    client: path.join(investingSrc, "stocks/stock-names-client.ts"),
-    server: path.join(investingSrc, "stocks/index.ts"),
+    client: path.join(investingStocksSrc, "stock-names-client.ts"),
+    server: path.join(investingStocksSrc, "index.ts"),
   };
   return {
     name: "investing-stocks-entry",
@@ -112,7 +113,27 @@ export default defineConfig({
           unoptimized: true,
         },
         // Workspace packages consumed straight from TypeScript source.
-        transpilePackages: ["indicatorts", "investing", "crypto-wallet", "prediction-market"],
+        transpilePackages: [
+          "indicatorts",
+          "investing",
+          "investing-core",
+          "investing-db",
+          "investing-alpaca",
+          "investing-stocks",
+          "investing-prediction",
+          "investing-prediction-markets",
+          "investing-strategy-signals",
+          "investing-trading-agents",
+          "investing-leaders",
+          "investing-live-data",
+          "investing-correlate",
+          "investing-backtest",
+          "investing-debate",
+          "investing-research",
+          "investing-algo",
+          "crypto-wallet",
+          "prediction-market",
+        ],
         reactStrictMode: true,
       },
     }),
@@ -123,6 +144,21 @@ export default defineConfig({
   resolve: {
     alias: {
       investing: path.join(investingSrc, "index.ts"),
+      "investing-core": path.resolve(monorepoRoot, "packages/investing-core/src/index.ts"),
+      "investing-db": path.resolve(monorepoRoot, "packages/investing-db/src/index.ts"),
+      "investing-alpaca": path.resolve(monorepoRoot, "packages/investing-alpaca/src/index.ts"),
+      "investing-stocks": path.resolve(monorepoRoot, "packages/investing-stocks/src/index.ts"),
+      "investing-prediction": path.resolve(monorepoRoot, "packages/investing-prediction/src/index.ts"),
+      "investing-prediction-markets": path.resolve(monorepoRoot, "packages/investing-prediction-markets/src/index.ts"),
+      "investing-strategy-signals": path.resolve(monorepoRoot, "packages/investing-strategy-signals/src/index.ts"),
+      "investing-trading-agents": path.resolve(monorepoRoot, "packages/investing-trading-agents/src/index.ts"),
+      "investing-leaders": path.resolve(monorepoRoot, "packages/investing-leaders/src/index.ts"),
+      "investing-live-data": path.resolve(monorepoRoot, "packages/investing-live-data/src/index.ts"),
+      "investing-correlate": path.resolve(monorepoRoot, "packages/investing-correlate/src/index.ts"),
+      "investing-backtest": path.resolve(monorepoRoot, "packages/investing-backtest/src/index.ts"),
+      "investing-debate": path.resolve(monorepoRoot, "packages/investing-debate/src/index.ts"),
+      "investing-research": path.resolve(monorepoRoot, "packages/investing-research/src/index.ts"),
+      "investing-algo": path.resolve(monorepoRoot, "packages/investing-algo/src/index.ts"),
       // Subpaths before the bare name: the first matching alias wins.
       "crypto-wallet/components": path.join(cryptoWalletSrc, "components/index.ts"),
       "crypto-wallet/privy": path.join(cryptoWalletSrc, "privy/index.ts"),

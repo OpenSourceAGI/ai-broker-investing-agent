@@ -32,9 +32,10 @@ component_management:
       paths:
         - apps/ai-broker-web/**
     - component_id: investing
-      name: packages/investing
+      name: packages/investing*
       paths:
         - packages/investing/**
+        - packages/investing-*/**
     - component_id: fin_data_api
       name: packages/fin-data-api
       paths:

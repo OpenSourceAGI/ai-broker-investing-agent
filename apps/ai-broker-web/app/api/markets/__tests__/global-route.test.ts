@@ -8,7 +8,7 @@ import { Instrument } from 'dukascopy-node'
 
 const getRealTimeData = vi.hoisted(() => vi.fn(async () => ({ success: false })))
 
-vi.mock('@/packages/investing/src/live-data/dukascopy-client', () => ({
+vi.mock('investing/live-data/dukascopy-client', () => ({
   getRealTimeData,
   getHistoricalData: vi.fn(),
 }))

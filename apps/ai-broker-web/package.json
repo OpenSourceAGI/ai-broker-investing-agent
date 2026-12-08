@@ -154,7 +154,22 @@
     "vinext": "1.0.0-beta.5",
     "wrangler": "^4.24.0",
     "yahoo-finance2": "^3.13.0",
-    "zod": "4.3.6"
+    "zod": "4.3.6",
+    "investing-core": "*",
+    "investing-db": "*",
+    "investing-alpaca": "*",
+    "investing-stocks": "*",
+    "investing-prediction": "*",
+    "investing-prediction-markets": "*",
+    "investing-strategy-signals": "*",
+    "investing-trading-agents": "*",
+    "investing-leaders": "*",
+    "investing-live-data": "*",
+    "investing-correlate": "*",
+    "investing-backtest": "*",
+    "investing-debate": "*",
+    "investing-research": "*",
+    "investing-algo": "*"
   },
   "optionalDependencies": {
     "xgboost_node": "^0.4.2"

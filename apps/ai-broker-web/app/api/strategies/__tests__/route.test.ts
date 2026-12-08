@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { STRATEGY_INFOS } from "indicatorts";
 
-import algoStrategies from "@/packages/investing/src/algo-stategies/algo-strategies.json";
+import algoStrategies from "investing-algo/algo-stategies/algo-strategies.json";
 import {
   BACKTESTABLE_STRATEGIES,
   TECHNICAL_STRATEGIES,
   TECHNICAL_STRATEGY_NAME_BY_ID,
 } from "@/lib/technical-strategies";
-import { registeredSources } from "@/packages/investing/src/strategy-signals/registry";
+import { registeredSources } from "investing-strategy-signals";
 import { GET } from "../route";
 
 const request = (query = "") =>

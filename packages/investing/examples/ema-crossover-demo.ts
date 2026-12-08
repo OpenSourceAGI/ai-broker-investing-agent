@@ -9,7 +9,7 @@
  *   bun examples/ema-crossover-demo.ts
  */
 
-import { evaluateEmaCrossover, type EmaCrossoverBar } from "../src/stocks/index.js";
+import { evaluateEmaCrossover, type EmaCrossoverBar } from 'investing-stocks';
 
 // Down-trend (warm-up) → up-trend (entry) → pullback (exit).
 const closes = [100, 98, 96, 94, 92, 90, 93, 97, 102, 108, 115, 112, 108, 103, 99];

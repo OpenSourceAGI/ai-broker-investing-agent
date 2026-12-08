@@ -1,9 +1,9 @@
-import { kalshiMomentumSource } from '../../src/strategy-signals/sources/kalshi-momentum'
-import { createSpreadAwareMomentumSource } from '../../src/strategy-signals/sources/spread-aware-momentum'
-import type { QuotedMomentumTick } from '../../src/strategy-signals/indicators/spread-aware-momentum'
-import { fromKalshiMarket } from '../../src/strategy-signals/venues/kalshi-venue-mapping'
-import { MockVenue } from '../../src/strategy-signals/venues/mock-venue'
-import { runEventDemo } from '../../src/strategy-signals/demo'
+import { kalshiMomentumSource } from 'investing-strategy-signals'
+import { createSpreadAwareMomentumSource } from 'investing-strategy-signals'
+import type { QuotedMomentumTick } from 'investing-strategy-signals'
+import { fromKalshiMarket } from 'investing-strategy-signals'
+import { MockVenue } from 'investing-strategy-signals'
+import { runEventDemo } from 'investing-trading-agents/strategy-signals-demo'
 
 export const marketId = 'SPREAD-MOMENTUM-FIXTURE'
 export function quotedTicks(prices = [40, 43, 46, 49, 52], halfSpread = 1): QuotedMomentumTick[] {

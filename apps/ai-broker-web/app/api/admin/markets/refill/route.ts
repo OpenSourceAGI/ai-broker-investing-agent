@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertAdmin } from "@/lib/auth/admin";
-import { clampRefillSize, refillMarkets } from "@/packages/investing/src/prediction";
+import { clampRefillSize, refillMarkets } from "investing-prediction";
 
 /**
  * Refills the prediction-market table from Polymarket: upserts the top open

@@ -9,7 +9,7 @@ const trendingSymbols = vi.hoisted(() => vi.fn())
 const screener = vi.hoisted(() => vi.fn())
 const getHiddenStockSymbols = vi.hoisted(() => vi.fn())
 
-vi.mock('@/packages/investing/src/stocks/yahoo-finance-wrapper', () => ({
+vi.mock('investing-stocks', () => ({
   createYahooFinance: () => ({ trendingSymbols, screener }),
 }))
 vi.mock('@/lib/admin/db', () => ({ getAdminDB: vi.fn(() => 'db') }))

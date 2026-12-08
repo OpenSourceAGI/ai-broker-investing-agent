@@ -1,6 +1,6 @@
 // Stock Chart API Route - Using Finnhub API
 import { NextRequest, NextResponse } from 'next/server';
-import { finnhub } from '@/packages/investing/src/stocks/finnhub-wrapper';
+import { finnhub } from 'investing-stocks';
 
 export async function GET(
     request: NextRequest,

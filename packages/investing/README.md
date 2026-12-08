@@ -1,3 +1,7 @@
+> **Package split:** trading logic now lives in `investing-*` workspace packages
+> (see [`PATH_MAP.md`](./PATH_MAP.md)). This `investing` package is the umbrella
+> that re-exports them for backward-compatible `investing` / `investing/<subpath>` imports.
+
 <p align="center">
     <img width="400px" src="https://i.imgur.com/dE5Rfck.jpeg" />
 </p>

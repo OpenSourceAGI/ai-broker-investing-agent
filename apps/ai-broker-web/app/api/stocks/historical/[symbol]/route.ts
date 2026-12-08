@@ -1,7 +1,7 @@
 // Historical Stock Data API Route
 import { NextRequest, NextResponse } from 'next/server';
-import { FinnhubWrapper } from '@/packages/investing/src/stocks/finnhub-wrapper';
-import { quoteCacheService } from '@/packages/investing/src/stocks/quote-cache-service';
+import { FinnhubWrapper } from 'investing-stocks';
+import { quoteCacheService } from 'investing-stocks';
 import { validateSymbol } from '@/lib/stocks/symbol';
 
 const finnhub = new FinnhubWrapper();
