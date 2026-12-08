@@ -11,7 +11,7 @@ Turn one outside project into a tested source, mapping or posture inside `packag
 
 ## Hard rules
 
-1. **Never edit or import `third-party-trading-bots/`** (`.claude/CLAUDE.md`, rule 5).
+1. **Never edit or import `third-party-trading-bots/`** (`AGENTS.md`, rule 5).
 2. **Never loosen a risk guard,** widen a cap, or drop a validation to make a test pass.
 3. **Sources are pure:** no network, no file I/O, no clock and no randomness. Time comes only from `context.evaluationTime`. No Node built-ins (`node:*`, `fs`, `process`) in `strategy-signals/`.
 4. **Every command runs in Docker** through `devdocs/third-party-integration/harness/run.sh` or `assess.sh`, never on the host.

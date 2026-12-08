@@ -8,7 +8,7 @@
 
 The agent chain is Analyst → Research Manager → Trader → Portfolio Manager. `TradingAgentsGraph.propagate()` stops at the Trader. The risk team (`RiskyAnalyst`, `SafeAnalyst`, `NeutralAnalyst`) and the `FundManager` exist, but nothing calls them. The risk team also has no judge, so nothing sets `riskDebateState.judgeDecision` or `finalRiskAdjustedPlan`.
 
-The repo treats risk limits as safety-critical. `.claude/CLAUDE.md` says: "Never loosen a risk guard, widen a position cap or disable a validation." Today, every stage decides through free-text LLM output. The output is parsed with string matching, which already has two bugs:
+The repo treats risk limits as safety-critical. `AGENTS.md` says: "Never loosen a risk guard, widen a position cap or disable a validation." Today, every stage decides through free-text LLM output. The output is parsed with string matching, which already has two bugs:
 
 - `trading-graph.ts:224`: "BUY" matches before any other action.
 - `fund-manager.ts:100`: APPROVE and MODIFY both map to BUY.

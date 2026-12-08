@@ -71,8 +71,8 @@ bun run build             # rebuild before the app can see your change
 
 Data-import and sync scripts (`import:leaders`, `import:stocks`,
 `sync:high-volume-markets`, `sync:trade-history`) talk to live venues and D1.
-Read [`devdocs/sync-scripts.md`](../../../devdocs/sync-scripts.md) and
-[`devdocs/HIGH_VOLUME_SYNC_GUIDE.md`](../../../devdocs/HIGH_VOLUME_SYNC_GUIDE.md)
+Read [`devdocs/sync-scripts.md`](../../../../devdocs/sync-scripts.md) and
+[`devdocs/HIGH_VOLUME_SYNC_GUIDE.md`](../../../../devdocs/HIGH_VOLUME_SYNC_GUIDE.md)
 before running one; they are not idempotent no-ops.
 
 ## Rules

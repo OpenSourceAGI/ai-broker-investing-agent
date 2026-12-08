@@ -100,7 +100,7 @@ remedy.
 
 - Never commit secrets, API keys or broker credentials. Worker secrets go in
   with `wrangler secret put`.
-- Vulnerability reporting policy is in [`SECURITY.md`](../../SECURITY.md) —
+- Vulnerability reporting policy is in [`SECURITY.md`](../../../SECURITY.md) —
   private disclosure, not a public issue.
 - Treat anything fetched from a venue, a scraped leaderboard, or an LLM as
   untrusted input: validate before it reaches an order path.

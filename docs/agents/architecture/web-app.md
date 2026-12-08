@@ -84,7 +84,7 @@ Cloudflare Workers Builds does not: its default deploy command is plain
 `wrangler deploy`, so set it to `bun run deploy:cloudflare` (root script:
 migrate, then deploy). A Google sign-in failing with `unable_to_create_user` is
 this drift — see
-[`devdocs/RUNBOOK_UNABLE_TO_CREATE_USER.md`](../../devdocs/RUNBOOK_UNABLE_TO_CREATE_USER.md).
+[`devdocs/RUNBOOK_UNABLE_TO_CREATE_USER.md`](../../../devdocs/RUNBOOK_UNABLE_TO_CREATE_USER.md).
 
 ## Auth
 
@@ -92,7 +92,7 @@ better-auth (`lib/auth/`), email/password plus Google OAuth, sessions in D1.
 `/admin` is gated by a comma-separated `ADMIN_EMAILS` allowlist — with neither
 `ADMIN_EMAILS` nor `ADMIN_EMAIL` set, **nobody** is an admin
 (`lib/auth/admin.ts`). Operational notes on cookies and the OAuth callback
-origin are in [`devdocs/AUTH_CONFIGURATION.md`](../../devdocs/AUTH_CONFIGURATION.md).
+origin are in [`devdocs/AUTH_CONFIGURATION.md`](../../../devdocs/AUTH_CONFIGURATION.md).
 
 ## Turnstile first-load gate
 
@@ -113,7 +113,7 @@ The gate is **off until configured and fails open**: with `TURNSTILE_SITE_KEY` /
 `TURNSTILE_SECRET_KEY` unset it returns `null` for every request, which is what
 keeps local dev, previews and CI unchallenged. `TURNSTILE_ENABLED=false` turns
 it off with the keys still in place. Full write-up:
-[content/docs → Deployment → Turnstile first-load gate](../../apps/ai-broker-web/content/docs/deployment/turnstile-bot-gate.mdx).
+[content/docs → Deployment → Turnstile first-load gate](../../../apps/ai-broker-web/content/docs/deployment/turnstile-bot-gate.mdx).
 
 ## Environment
 

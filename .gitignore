@@ -71,10 +71,8 @@ drizzle/
 **/.source/
 
 .claude/*
-# Agent docs for Claude Code — checked in on purpose (see CLAUDE.md)
-!.claude/apps
-!.claude/packages
-!.claude/architecture
+# Claude-only config + shared skills symlink — checked in on purpose (see AGENTS.md)
 !.claude/settings.json
+!.claude/skills
 .claude/settings.local.json
 CLAUDE.local.md

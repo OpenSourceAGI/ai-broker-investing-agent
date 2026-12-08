@@ -20,7 +20,7 @@ Evidence comes from upstream commit `b877b41` and from the baseline runs in [04]
 
 ### B1 — `npm` in the task text, Bun in the repository
 
-- **Evidence:** the root `package.json` declares `"packageManager": "bun@1.3.11"`. The repo's `.claude/CLAUDE.md` says: "Bun, never npm or yarn … The README's `npm` examples are stale". CI installs with `bun install`, without a frozen lockfile.
+- **Evidence:** the root `package.json` declares `"packageManager": "bun@1.3.11"`. The repo's `AGENTS.md` says: "Bun, never npm or yarn … The README's `npm` examples are stale". CI installs with `bun install`, without a frozen lockfile.
 - **Plan:** every install, test and run command uses Bun.
 
 ### B2 — Bun version drift

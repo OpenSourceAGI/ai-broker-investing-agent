@@ -8,13 +8,13 @@
 
 Note what is *not* in that list: `third-party-trading-bots/`, `devdocs/`, and
 `apps/ai-broker-native-wrapper` (the Tauri desktop/mobile shell, which has its
-own install, Rust build and CI; see its note under `.claude/apps/`).
+own install, Rust build and CI; see its note under `docs/agents/apps/`).
 Turbo only fans out into apps and packages.
 
 ## Bun, and no lockfile
 
 `packageManager` pins `bun@1.3.11`. CI installs with
-[`oven-sh/setup-bun`](../../.github/workflows/test.yml) and runs a plain
+[`oven-sh/setup-bun`](../../../.github/workflows/test.yml) and runs a plain
 `bun install` — deliberately **without** `--frozen-lockfile`, because lockfiles
 are not committed in this repo. Do not add one; do not "fix" the missing
 lockfile. The README still shows `npm install` in places — that is stale, use
@@ -81,5 +81,5 @@ cd packages/investing && bun run test
 `.github/scripts/merge-coverage.mjs` merges the per-workspace LCOV reports into a single
 `coverage/lcov.info` with repo-root-relative paths. CI uploads exactly that one
 file to Codecov. Thresholds and the per-workspace component breakdown live in
-[`codecov.yml`](../../codecov.yml); project and patch checks are **informational**,
+[`codecov.yml`](../../../codecov.yml); project and patch checks are **informational**,
 so a coverage dip never blocks a merge on its own.
