@@ -4,7 +4,7 @@ Paths below are relative to `third-party-trading-bots/`, at upstream commit `b87
 
 ## The folders are not 10 alike bots
 
-The repository's own `README.md` in this folder calls them "vendored reference implementations … read as prior art". `.claude/CLAUDE.md` (rule 5) forbids editing or importing them. They are 5 different kinds of project:
+The repository's own `README.md` in this folder calls them "vendored reference implementations … read as prior art". `AGENTS.md` (rule 5) forbids editing or importing them. They are 5 different kinds of project:
 
 | Kind | Folders | What "integrated" means |
 |---|---|---|

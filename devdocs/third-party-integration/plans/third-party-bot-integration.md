@@ -248,7 +248,7 @@ All new code lives in `pi/src/strategy-signals/`, unless stated otherwise.
 
 ### Phase B: The other 9 folders (3 independent tracks, after the Phase A commit)
 
-Each track works in its own git worktree, branched from the Phase A commit, and follows the per-folder workflow below. The same workflow is packaged step by step in [`../skills/integrate-trading-bot/SKILL.md`](../skills/integrate-trading-bot/SKILL.md). A gitignored copy at `.claude/skills/integrate-trading-bot/SKILL.md` must stay identical to it.
+Each track works in its own git worktree, branched from the Phase A commit, and follows the per-folder workflow below. The same workflow is packaged step by step in [`../skills/integrate-trading-bot/SKILL.md`](../skills/integrate-trading-bot/SKILL.md). The shared Agent Skills copy at `.agents/skills/integrate-trading-bot/SKILL.md` (also reachable via `.claude/skills` / `.cursor/skills`) must stay identical to it.
 
 **Ownership.** Each track creates only the files listed in its rows, plus its own tests (`pi/test/strategy-signals/<source-id>*.test.ts`), goldens (`.../golden/<source-id>-*.json`) and fixtures (`pi/src/strategy-signals/fixtures/<source-id>/`). It may also **append** export lines to `strategy-signals/index.ts`; that is the only shared file it may edit. It must not edit Phase A files, shared docs, the demo or another track's files. A track that needs a Phase A change stops and reports it. Each track **returns**, and does not write: its overview section, its assessment result, its `THIRD_PARTY_NOTICES` entry and its PR note. The integrating track writes those in Phase C.
 
@@ -293,9 +293,9 @@ Each track works in its own git worktree, branched from the Phase A commit, and 
     - **Wording:** keep "assessment run succeeded", "port operational" and "mock only" clearly apart.
 16. **Docs:**
     - add a README section "Third-party strategy signals" to `pi/README.md`;
-    - update `.claude/packages/investing/CLAUDE.md` (the layout row and the public surface);
+    - update `docs/agents/packages/investing/CLAUDE.md` (the layout row and the public surface);
     - complete `THIRD_PARTY_NOTICES.md`;
-    - bring the design, the ADRs, the findings and the workflow in `../skills/` in line with what was built, then copy the workflow to `.claude/skills/integrate-trading-bot/SKILL.md`, so both copies are identical.
+    - bring the design, the ADRs, the findings and the workflow in `../skills/` in line with what was built, then copy the workflow to `.agents/skills/integrate-trading-bot/SKILL.md`, so both copies are identical.
 17. **PR text** (drafted in `local/pr-description.md`, never committed). Cover:
     - motivation first;
     - the task's 7 items, with truthful per-folder results;
