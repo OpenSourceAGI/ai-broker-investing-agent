@@ -17,7 +17,7 @@ Welcome! We love contributors. This project is a monorepo setup to support multi
 
 ## Monorepo Basics
 
-This project uses [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces). Run `npm install` from the **root** -- it installs dependencies for all packages. Root-level scripts delegate to the right workspace automatically:
+This project uses [npm workspaces](https://docs.npmx.dev/cli/using-npm/workspaces). Run `npm install` from the **root** -- it installs dependencies for all packages. Root-level scripts delegate to the right workspace automatically:
 
 ```bash
 npm run dev       # builds core in watch mode + starts server

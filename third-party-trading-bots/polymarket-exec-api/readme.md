@@ -32,7 +32,7 @@ NOTE: pmxt is an open-source infrastructure tool. It has no native token, coin, 
 <a href="https://github.com/pmxt-dev/pmxt/stargazers"><img src="https://img.shields.io/github/stars/pmxt-dev/pmxt?refresh=1" alt="GitHub stars"></a>
 </td>
 <td>
-<a href="https://www.npmjs.com/package/pmxtjs">
+<a href="https://www.npmx.dev/package/pmxtjs">
   <img src="https://img.shields.io/npm/v/pmxtjs?label=version" alt="version">
 </a>
 </td>

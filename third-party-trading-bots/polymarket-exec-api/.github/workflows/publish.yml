@@ -225,8 +225,8 @@ jobs:
             ```
 
             ## Links
-            - [npm: pmxtjs](https://www.npmjs.com/package/pmxtjs/v/${{ steps.get_version.outputs.version }})
-            - [npm: pmxt-core](https://www.npmjs.com/package/pmxt-core/v/${{ steps.get_version.outputs.version }})
+            - [npm: pmxtjs](https://www.npmx.dev/package/pmxtjs/v/${{ steps.get_version.outputs.version }})
+            - [npm: pmxt-core](https://www.npmx.dev/package/pmxt-core/v/${{ steps.get_version.outputs.version }})
             - [PyPI: pmxt](https://pypi.org/project/pmxt/${{ steps.get_version.outputs.version }}/)
           prerelease: ${{ steps.get_version.outputs.is_prerelease }}
           generate_release_notes: true

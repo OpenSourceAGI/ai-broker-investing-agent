@@ -127,7 +127,7 @@ async function main() {
     // and replace it with a marked version that we can find easily later.
 
     // Target to replace (Example from README):
-    // <a href="https://www.npmjs.com/package/pmxtjs"><img src="https://img.shields.io/npm/dt/pmxtjs" alt="Downloads"></a>
+    // <a href="https://www.npmx.dev/package/pmxtjs"><img src="https://img.shields.io/npm/dt/pmxtjs" alt="Downloads"></a>
 
     const originalNpmBadgePattern = /<a href="https:\/\/www\.npmjs\.com\/package\/pmxtjs"><img src="https:\/\/img\.shields\.io\/npm\/dt\/pmxtjs" alt="Downloads"><\/a>/;
 
@@ -151,7 +151,7 @@ async function main() {
         // Let's print a warning but saving anyways if we want to force it?
         // No, let's just exit if we can't find a safe insertion point to avoid corrupting the file.
         // Actually, looking at the file content provided earlier, the pattern *should* match.
-        // line 17: <a href="https://www.npmjs.com/package/pmxtjs"><img src="https://img.shields.io/npm/dt/pmxtjs" alt="Downloads"></a>
+        // line 17: <a href="https://www.npmx.dev/package/pmxtjs"><img src="https://img.shields.io/npm/dt/pmxtjs" alt="Downloads"></a>
     }
 
     if (newReadme !== readme) {
