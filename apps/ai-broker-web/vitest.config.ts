@@ -16,6 +16,9 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       reportsDirectory: './coverage',
+      // Still emit LCOV when a subset of tests fail so merge-coverage /
+      // Codecov can attribute whatever this app did measure.
+      reportOnFailure: true,
       // Only the server-side modules the vitest suite can actually reach.
       // Pages and client components are exercised by e2e, not here, so
       // including them would report a coverage number nothing measures.

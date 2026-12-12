@@ -107,17 +107,20 @@ npx turbo run test --filter=investing
 
 ### Coverage
 
-`npm run test:coverage` runs each workspace's suite with coverage on (Vitest for the app,
-`investing` and the API client; Jest for `fin-data-api`) and merges the
-per-workspace LCOV reports into `coverage/lcov.info` with repository-root-relative paths.
+`bun run test:coverage` runs each workspace's suite with coverage on — every
+`apps/*` app (`ai-broker-web`, `ai-broker-native-wrapper`) and every
+`packages/*` package that defines `test:coverage` (Vitest everywhere except
+Jest for `fin-data-api`) — then merges the per-workspace LCOV reports into
+`coverage/lcov.info` with repository-root-relative paths.
 
 CI runs the same command on every pull request in
 [`.github/workflows/test.yml`](.github/workflows/test.yml) and uploads that single report to
-[Codecov](https://app.codecov.io/gh/OpenSourceAGI/ai-broker-investing-agent). The upload needs a
-`CODECOV_TOKEN` repository or organization secret. Thresholds, the per-workspace component
-breakdown, and the paths excluded from coverage (vendored bots, generated SDKs, migrations) live
-in [`codecov.yml`](codecov.yml); the project and patch checks are informational, so a coverage dip
-never blocks a merge on its own.
+[Codecov](https://app.codecov.io/gh/OpenSourceAGI/ai-broker-investing-agent) with
+per-workspace flags. The upload needs a `CODECOV_TOKEN` repository or organization
+secret. Thresholds, flags, the per-workspace component breakdown (apps and
+packages), and the paths excluded from coverage (vendored bots, generated SDKs,
+migrations) live in [`codecov.yml`](codecov.yml); the project and patch checks are
+informational, so a coverage dip never blocks a merge on its own.
 
 Each workspace documents itself:
 

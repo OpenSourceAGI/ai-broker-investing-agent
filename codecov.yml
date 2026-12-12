@@ -23,14 +23,61 @@ coverage:
         threshold: 5%
         informational: true
 
+# Path-based flags for the single merged upload. Codecov attributes files from
+# coverage/lcov.info to these flags by path — apps are first-class, not only
+# packages. Carryforward keeps a workspace's last-known coverage when a commit
+# skips that suite.
+flag_management:
+  default_rules:
+    carryforward: true
+    statuses:
+      - type: project
+        target: auto
+        threshold: 1%
+        informational: true
+      - type: patch
+        target: 70%
+        threshold: 5%
+        informational: true
+  individual_flags:
+    - name: apps-ai-broker-web
+      paths:
+        - apps/ai-broker-web/
+    - name: apps-ai-broker-native-wrapper
+      paths:
+        - apps/ai-broker-native-wrapper/
+    - name: packages-investing
+      paths:
+        - packages/investing/
+        - packages/investing-*/
+    - name: packages-fin-data-api
+      paths:
+        - packages/fin-data-api/
+    - name: packages-crypto-wallet
+      paths:
+        - packages/crypto-wallet/
+    - name: packages-prediction-market
+      paths:
+        - packages/prediction-market/
+    - name: packages-mcp-server
+      paths:
+        - packages/mcp-server/
+    - name: packages-api-client
+      paths:
+        - packages/ai-broker-api-client/
+
 # Per-workspace breakdown in the Codecov UI without needing one upload per
-# package in CI.
+# workspace in CI. Apps live under apps/** alongside packages/**.
 component_management:
   individual_components:
     - component_id: web
       name: apps/ai-broker-web
       paths:
         - apps/ai-broker-web/**
+    - component_id: native_wrapper
+      name: apps/ai-broker-native-wrapper
+      paths:
+        - apps/ai-broker-native-wrapper/**
     - component_id: investing
       name: packages/investing*
       paths:
@@ -52,17 +99,13 @@ component_management:
       name: packages/mcp-server
       paths:
         - packages/mcp-server/**
-    - component_id: native_wrapper
-      name: apps/ai-broker-native-wrapper
-      paths:
-        - apps/ai-broker-native-wrapper/**
     - component_id: api_client
       name: packages/ai-broker-api-client
       paths:
         - packages/ai-broker-api-client/**
 
 comment:
-  layout: "condensed_header, diff, components, condensed_files, condensed_footer"
+  layout: "condensed_header, diff, flags, components, condensed_files, condensed_footer"
   behavior: default
 
 ignore:
@@ -81,5 +124,6 @@ ignore:
   - "devdocs/**"
   - "**/*.test.ts"
   - "**/*.test.js"
+  - "**/*.test.mjs"
   - "**/__tests__/**"
   - "**/test/**"
