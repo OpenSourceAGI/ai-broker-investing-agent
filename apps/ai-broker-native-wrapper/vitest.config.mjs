@@ -11,6 +11,9 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       reportsDirectory: './coverage',
+      // Still emit LCOV when a subset of tests fail so merge-coverage /
+      // Codecov can attribute this app's measured scripts.
+      reportOnFailure: true,
       include: ['scripts/**/*.mjs'],
       all: true,
     },

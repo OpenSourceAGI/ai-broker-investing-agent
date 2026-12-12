@@ -10,29 +10,32 @@
  *
  * This rewrites each `SF:` path to be relative to the repository root and
  * concatenates the reports into `coverage/lcov.info`, which is the single file
- * CI uploads.
+ * CI uploads. Workspace discovery follows the root `package.json` `workspaces`
+ * globs (`apps/*`, `packages/*`), so every app under `apps/` is included — not
+ * only packages.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** Workspace directories, from the root package.json `workspaces` globs. */
-function workspaceDirs() {
+export function workspaceDirs(root = repoRoot) {
   const { workspaces = [] } = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"),
+    fs.readFileSync(path.join(root, "package.json"), "utf8"),
   );
 
-  return workspaces.flatMap((pattern) => {
+  const dirs = workspaces.flatMap((pattern) => {
     // A literal path (`apps/ai-broker-web`) is a workspace itself.
     if (!pattern.endsWith("/*")) {
-      return fs.existsSync(path.join(repoRoot, pattern)) ? [pattern] : [];
+      return fs.existsSync(path.join(root, pattern)) ? [pattern] : [];
     }
 
-    // Every other glob in this repo is a single `<dir>/*` level.
+    // Every other glob in this repo is a single `<dir>/*` level (`apps/*`,
+    // `packages/*`) — any new app under apps/ is picked up automatically.
     const parent = pattern.replace(/\/\*$/, "");
-    const parentPath = path.join(repoRoot, parent);
+    const parentPath = path.join(root, parent);
     if (!fs.existsSync(parentPath)) return [];
 
     return fs
@@ -40,44 +43,76 @@ function workspaceDirs() {
       .filter((entry) => entry.isDirectory())
       .map((entry) => path.posix.join(parent, entry.name));
   });
+
+  // Skip stray folders that are not installable workspaces.
+  return [...new Set(dirs)]
+    .filter((workspace) => fs.existsSync(path.join(root, workspace, "package.json")))
+    .sort();
 }
 
 /** Rewrite `SF:` paths in an LCOV report so they resolve from the repo root. */
-function rebase(lcov, workspace) {
+export function rebase(lcov, workspace, root = repoRoot) {
   return lcov.replace(/^SF:(.*)$/gm, (_match, file) => {
     const trimmed = file.trim();
     const relative = path.isAbsolute(trimmed)
-      ? path.relative(repoRoot, trimmed)
+      ? path.relative(root, trimmed)
       : path.posix.join(workspace, trimmed);
     return `SF:${relative.split(path.sep).join("/")}`;
   });
 }
 
-const merged = [];
-const covered = [];
+/** Merge every workspace `coverage/lcov.info` into `coverage/lcov.info` at root. */
+export function mergeCoverage(root = repoRoot) {
+  const merged = [];
+  const covered = [];
+  const workspaces = workspaceDirs(root);
 
-for (const workspace of workspaceDirs()) {
-  const report = path.join(repoRoot, workspace, "coverage", "lcov.info");
-  if (!fs.existsSync(report)) continue;
+  for (const workspace of workspaces) {
+    const report = path.join(root, workspace, "coverage", "lcov.info");
+    if (!fs.existsSync(report)) continue;
 
-  const lcov = fs.readFileSync(report, "utf8");
-  if (!lcov.trim()) continue;
+    const lcov = fs.readFileSync(report, "utf8");
+    if (!lcov.trim()) continue;
 
-  merged.push(rebase(lcov, workspace).trimEnd());
-  covered.push(workspace);
+    merged.push(rebase(lcov, workspace, root).trimEnd());
+    covered.push(workspace);
+  }
+
+  if (merged.length === 0) {
+    console.error(
+      "[coverage] No workspace produced coverage/lcov.info.\n" +
+        "  Run `bun run test:coverage` so the test runners emit their reports first.",
+    );
+    process.exitCode = 1;
+    return { covered: [], outputPath: null };
+  }
+
+  const outputPath = path.join(root, "coverage", "lcov.info");
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, `${merged.join("\n")}\n`);
+
+  const apps = covered.filter((workspace) => workspace.startsWith("apps/"));
+  const packages = covered.filter((workspace) => workspace.startsWith("packages/"));
+
+  console.log(`[coverage] Merged ${covered.length} report(s) into coverage/lcov.info`);
+  if (apps.length) {
+    console.log(`[coverage] Apps (${apps.length}):`);
+    for (const workspace of apps) console.log(`  - ${workspace}`);
+  } else {
+    console.log("[coverage] Apps (0): none produced coverage/lcov.info");
+  }
+  if (packages.length) {
+    console.log(`[coverage] Packages (${packages.length}):`);
+    for (const workspace of packages) console.log(`  - ${workspace}`);
+  }
+
+  return { covered, outputPath };
 }
 
-if (merged.length === 0) {
-  console.error(
-    "[coverage] No workspace produced coverage/lcov.info.\n" +
-      "  Run `bun run test:coverage` so the test runners emit their reports first.",
-  );
-  process.exit(1);
+const isMain =
+  process.argv[1] &&
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+
+if (isMain) {
+  mergeCoverage();
 }
-
-const outputPath = path.join(repoRoot, "coverage", "lcov.info");
-fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-fs.writeFileSync(outputPath, `${merged.join("\n")}\n`);
-
-console.log(`[coverage] Merged ${covered.length} report(s) into coverage/lcov.info`);
-for (const workspace of covered) console.log(`  - ${workspace}`);

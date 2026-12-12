@@ -69,7 +69,7 @@ hand.
 
 | Workflow | Trigger | What it guards |
 | --- | --- | --- |
-| `test.yml` | push to `main`, PR, manual | `bun install` then `bun run test:coverage`, uploads the merged `coverage/lcov.info` to Codecov |
+| `test.yml` | push to `main`/`master`, PR, manual | `bun install` then `bun run test:coverage` (apps + packages), uploads the merged `coverage/lcov.info` to Codecov with per-workspace flags |
 | `npm-publish.yml` | push to `main`, manual | Publishes changed public packages (`investing`) |
 | `auto-merge-claude.yml` | PR | Enables auto-merge / auto-approve on Claude PRs, deletes the head branch on merge |
 | `auto-merge-and-create-prs.yml` | every 12h | Merges eligible PRs and opens PRs for branches that lack one |

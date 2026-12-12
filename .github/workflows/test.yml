@@ -39,8 +39,9 @@ jobs:
         run: bun install
 
       - name: Run tests with coverage
-        # Runs every workspace's suite, then merges the per-workspace LCOV
-        # reports into coverage/lcov.info with repo-root-relative paths.
+        # Runs every apps/* and packages/* suite, then merges the
+        # per-workspace LCOV reports into coverage/lcov.info with
+        # repo-root-relative paths (apps included, not only packages).
         run: bun run test:coverage
 
       - name: Upload coverage reports to Codecov
@@ -50,6 +51,9 @@ jobs:
           slug: OpenSourceAGI/ai-broker-investing-agent
           files: ./coverage/lcov.info
           disable_search: true
+          # Path filters in codecov.yml attribute this one upload to
+          # per-workspace flags (apps + packages).
+          flags: apps-ai-broker-web,apps-ai-broker-native-wrapper,packages-investing,packages-fin-data-api,packages-crypto-wallet,packages-prediction-market,packages-mcp-server,packages-api-client
           # Codecov being down should not block a merge; the check is
           # informational (see codecov.yml).
           fail_ci_if_error: false
