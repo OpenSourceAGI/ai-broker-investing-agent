@@ -85,7 +85,9 @@ export default function AdminTradersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Top traders</h1>
-        <p className="text-muted-foreground text-sm">The leaders each copy-trading source has synced, ranked by the metric you pick.</p>
+        <p className="text-muted-foreground text-sm">
+          Leaders scraped from Polymarket, ZuluTrade, and NVSTLY. Sync pulls rankings into D1; sort and filter below.
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

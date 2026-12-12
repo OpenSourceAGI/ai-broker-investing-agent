@@ -143,7 +143,7 @@ describe('loadTopTraders — zulu', () => {
       id: '12',
       pnl: 30,
       volume: 900,
-      profileUrl: 'https://www.zulutrade.com/trader/12',
+      profileUrl: 'https://www.zulutrade.com/leader/12',
     })
     expect(traders[0].winRate).toBeCloseTo(55)
   })

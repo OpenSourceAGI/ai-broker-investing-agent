@@ -9,7 +9,7 @@ const loadTopTraders = vi.hoisted(() => vi.fn())
 const countTradersBySource = vi.hoisted(() => vi.fn())
 const syncLeaderboard = vi.hoisted(() => vi.fn())
 const syncZuluTraders = vi.hoisted(() => vi.fn())
-const syncCopyTradingLeadersOrders = vi.hoisted(() => vi.fn())
+const syncNvstlyLeaders = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/admin/db', () => ({ getAdminDB: vi.fn(() => 'db') }))
 vi.mock('@/lib/auth/admin', () => ({ assertAdmin: vi.fn() }))
@@ -19,7 +19,7 @@ vi.mock('@/lib/admin/traders', async (importOriginal) => ({
   countTradersBySource,
 }))
 vi.mock('investing-prediction', () => ({ syncLeaderboard }))
-vi.mock('investing-leaders', () => ({ syncZuluTraders, syncCopyTradingLeadersOrders }))
+vi.mock('investing-leaders', () => ({ syncZuluTraders, syncNvstlyLeaders }))
 
 import { assertAdmin } from '@/lib/auth/admin'
 import { jsonRequest } from '../../../__tests__/helpers/fake-db'
@@ -38,7 +38,7 @@ beforeEach(() => {
   countTradersBySource.mockResolvedValue(COUNTS)
   syncLeaderboard.mockResolvedValue({ leaders: 120 })
   syncZuluTraders.mockResolvedValue({ traders: 75 })
-  syncCopyTradingLeadersOrders.mockResolvedValue([{ id: 'a' }, { id: 'b' }])
+  syncNvstlyLeaders.mockResolvedValue({ traders: 2, fetched: 2 })
 })
 
 describe('GET /api/admin/traders', () => {
@@ -95,8 +95,9 @@ describe('POST /api/admin/traders/sync', () => {
     expect(body).toEqual({ success: true, source: 'zulu', synced: 75 })
   })
 
-  it('syncs NVSTLY and counts the leaders it saved', async () => {
-    const body = await (await sync({ source: 'nvstly' })).json()
+  it('syncs NVSTLY rankings (not per-trader orders) and counts saved leaders', async () => {
+    const body = await (await sync({ source: 'nvstly', limit: 50 })).json()
+    expect(syncNvstlyLeaders).toHaveBeenCalledWith({ limit: 50 })
     expect(body).toEqual({ success: true, source: 'nvstly', synced: 2 })
   })
 
@@ -128,8 +129,8 @@ describe('syncTraderSource', () => {
     expect(syncLeaderboard).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 1 }))
   })
 
-  it('counts zero NVSTLY leaders when the sync returns nothing usable', async () => {
-    syncCopyTradingLeadersOrders.mockResolvedValue(undefined)
+  it('counts zero NVSTLY leaders when the rankings sync is empty', async () => {
+    syncNvstlyLeaders.mockResolvedValue({ traders: 0, fetched: 0 })
     expect(await syncTraderSource('nvstly')).toEqual({ source: 'nvstly', synced: 0 })
   })
 })

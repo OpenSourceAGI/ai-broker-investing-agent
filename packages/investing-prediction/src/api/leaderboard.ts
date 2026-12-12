@@ -2,105 +2,263 @@ import type { PolymarketCategory } from "../constants";
 
 export type LeaderboardTimePeriod = "all" | "1d" | "7d" | "30d";
 
-/** Most rows the data-api leaderboard returns per request. */
-export const LEADERBOARD_PAGE_LIMIT = 50;
-/** Highest offset the data-api leaderboard accepts. */
-export const LEADERBOARD_MAX_OFFSET = 1000;
+/** Most rows the data-api v2 leaderboard accepts per request. */
+export const LEADERBOARD_PAGE_LIMIT = 1000;
+/** Soft cap on how many rows one multi-page walk will collect. */
+export const LEADERBOARD_MAX_ROWS = 5000;
 
-const TIME_PERIODS: Record<string, "DAY" | "WEEK" | "MONTH" | "ALL"> = {
-  all: "ALL",
-  "1d": "DAY",
-  "7d": "WEEK",
-  "30d": "MONTH",
-  day: "DAY",
-  week: "WEEK",
-  month: "MONTH",
+const TIME_PERIODS: Record<string, "day" | "week" | "month" | "all"> = {
+  all: "all",
+  "1d": "day",
+  "7d": "week",
+  "30d": "month",
+  day: "day",
+  week: "week",
+  month: "month",
 };
 
+/** Stable row shape used by sync/DB code (maps Polymarket data-api v2 fields). */
+export interface LeaderboardEntry {
+  proxyWallet: string;
+  rank: number;
+  userName: string | null;
+  xUsername: string | null;
+  verifiedBadge: boolean;
+  profileImage: string | null;
+  vol: number;
+  pnl: number;
+}
+
+export interface LeaderboardPage {
+  entries: LeaderboardEntry[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+const LEADERBOARD_TIMEOUT_MS = 20_000;
+const RATE_LIMIT_ATTEMPTS = 4;
+
+function snippet(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 160 ? `${flat.slice(0, 160)}…` : flat;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
- * Builds the data-api leaderboard URL. The API's enums are upper-case
- * (`timePeriod=ALL`, `category=OVERALL`) and it rejects `limit` above 50 and
- * `offset` above 1000, so the friendlier values callers pass ("all", "Overall",
- * a limit of 100) are normalized here — sending them verbatim made every
- * leaderboard sync fail with a 400.
+ * GETs JSON with a short timeout and retries on HTTP 429 using Retry-After
+ * (or a small exponential backoff when the header is missing).
+ */
+export async function fetchJsonWithRetry(
+  url: string | URL,
+  init: RequestInit = {},
+  label = "request",
+): Promise<{ status: number; json: unknown; text: string }> {
+  let lastStatus = 0;
+  let lastText = "";
+
+  for (let attempt = 1; attempt <= RATE_LIMIT_ATTEMPTS; attempt++) {
+    let resp: Response;
+    try {
+      resp = await fetch(url, {
+        ...init,
+        headers: { accept: "application/json", ...(init.headers as Record<string, string> | undefined) },
+        signal: init.signal ?? AbortSignal.timeout(LEADERBOARD_TIMEOUT_MS),
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`${label} request failed: ${reason}`);
+    }
+
+    const text = await resp.text().catch(() => "");
+    lastStatus = resp.status;
+    lastText = text;
+
+    if (resp.status === 429 && attempt < RATE_LIMIT_ATTEMPTS) {
+      const retryAfter = Number(resp.headers.get("Retry-After") || "");
+      const baseMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 500 * 2 ** (attempt - 1);
+      await sleep(Math.min(30_000, baseMs));
+      continue;
+    }
+
+    let json: unknown = null;
+    if (text) {
+      try {
+        json = JSON.parse(text);
+      } catch {
+        if (resp.ok) {
+          throw new Error(`${label} returned a non-JSON response: ${snippet(text)}`);
+        }
+      }
+    }
+
+    if (resp.status === 429) {
+      throw new Error(`${label} rate limited after ${RATE_LIMIT_ATTEMPTS} attempts (HTTP 429)`);
+    }
+
+    return { status: resp.status, json, text };
+  }
+
+  throw new Error(`${label} failed: HTTP ${lastStatus}${lastText ? ` — ${snippet(lastText)}` : ""}`);
+}
+
+/**
+ * Builds the data-api v2 leaderboard URL. v1 (`/v1/leaderboard`, offset paging,
+ * upper-case enums) was retired; v2 uses snake_case params and cursor paging.
  */
 export function buildLeaderboardUrl(
   options: {
     timePeriod?: LeaderboardTimePeriod | string;
-    orderBy?: "VOL" | "PNL";
+    orderBy?: "VOL" | "PNL" | "VOLUME";
     limit?: number;
+    /** @deprecated v2 is cursor-only; ignored. Kept so old callers type-check. */
     offset?: number;
     category?: PolymarketCategory | Lowercase<PolymarketCategory> | string;
+    cursor?: string | null;
   } = {},
 ): URL {
   const {
     timePeriod = "all",
     orderBy = "VOL",
     limit = 20,
-    offset = 0,
     category = "Overall",
+    cursor,
   } = options;
 
-  const period = TIME_PERIODS[String(timePeriod).toLowerCase()] ?? "ALL";
+  const url = new URL("https://data-api.polymarket.com/v2/leaderboard");
+
+  // A cursor pins the board it was minted on; restating different params is a 400.
+  if (cursor) {
+    url.searchParams.set("cursor", cursor);
+    return url;
+  }
+
+  const period = TIME_PERIODS[String(timePeriod).toLowerCase()] ?? "all";
   const safeLimit = Math.min(
     LEADERBOARD_PAGE_LIMIT,
     Math.max(1, Math.floor(Number(limit) || 1)),
   );
-  const safeOffset = Math.min(
-    LEADERBOARD_MAX_OFFSET,
-    Math.max(0, Math.floor(Number(offset) || 0)),
-  );
+  const sortBy = orderBy === "PNL" ? "PNL" : "VOLUME";
 
-  const url = new URL("https://data-api.polymarket.com/v1/leaderboard");
-  url.searchParams.set("timePeriod", period);
-  url.searchParams.set("orderBy", orderBy === "PNL" ? "PNL" : "VOL");
+  url.searchParams.set("time_period", period);
+  url.searchParams.set("sort_by", sortBy);
   url.searchParams.set("limit", String(safeLimit));
-  url.searchParams.set("offset", String(safeOffset));
-  url.searchParams.set("category", String(category).toUpperCase());
+  url.searchParams.set("category", String(category).toLowerCase());
   return url;
+}
+
+/** Maps one v2 (or legacy) leaderboard row into the stable entry shape. */
+export function normalizeLeaderboardEntry(row: unknown): LeaderboardEntry | null {
+  if (!row || typeof row !== "object") return null;
+  const r = row as Record<string, unknown>;
+  const proxyWallet = String(r.user_id ?? r.proxyWallet ?? r.proxy_wallet ?? r.address ?? "").trim();
+  if (!proxyWallet) return null;
+
+  const rankRaw = r.rank;
+  const rank =
+    typeof rankRaw === "number"
+      ? rankRaw
+      : typeof rankRaw === "string"
+        ? parseInt(rankRaw, 10)
+        : 0;
+
+  return {
+    proxyWallet,
+    rank: Number.isFinite(rank) ? rank : 0,
+    userName: (r.user_name ?? r.userName ?? null) as string | null,
+    xUsername: (r.x_username ?? r.xUsername ?? null) as string | null,
+    verifiedBadge: Boolean(r.verified ?? r.verifiedBadge),
+    profileImage: ((r.profile_image ?? r.profileImage) || null) as string | null,
+    vol: Number(r.volume ?? r.vol ?? 0) || 0,
+    pnl: Number(r.pnl ?? 0) || 0,
+  };
+}
+
+function parseLeaderboardPage(json: unknown): LeaderboardPage {
+  // v2 envelope: { data: [...], pagination: { has_more, next_cursor } }
+  if (json && typeof json === "object" && Array.isArray((json as any).data)) {
+    const body = json as { data: unknown[]; pagination?: Record<string, unknown> };
+    const entries = body.data.map(normalizeLeaderboardEntry).filter((e): e is LeaderboardEntry => e !== null);
+    const pagination = body.pagination ?? {};
+    const nextCursor =
+      typeof pagination.next_cursor === "string" && pagination.next_cursor
+        ? pagination.next_cursor
+        : null;
+    const hasMore = Boolean(pagination.has_more) && nextCursor !== null;
+    return { entries, nextCursor: hasMore ? nextCursor : null, hasMore };
+  }
+
+  // Legacy bare array (tests / older fixtures).
+  if (Array.isArray(json)) {
+    const entries = json.map(normalizeLeaderboardEntry).filter((e): e is LeaderboardEntry => e !== null);
+    return { entries, nextCursor: null, hasMore: false };
+  }
+
+  return { entries: [], nextCursor: null, hasMore: false };
 }
 
 /**
  * Fetches one page of the Polymarket leaderboard, ranked by volume or PnL.
- * @param options - Configuration options for the leaderboard query
- * @param options.timePeriod - Time period filter: "all", "1d", "7d", or "30d" (default: "all")
- * @param options.orderBy - Sort order: "VOL" for volume or "PNL" for profit/loss (default: "VOL")
- * @param options.limit - Entries to retrieve, at most 50 (default: 20)
- * @param options.offset - Entries to skip for pagination, at most 1000 (default: 0)
- * @param options.category - Category filter (default: "Overall")
- * @returns Array of leaderboard entries
- * @throws Error if the API request fails
+ * @returns Normalized leaderboard entries for the page
+ * @throws Error if the API request fails or is rate-limited after retries
  */
 export async function fetchLeaderboard(
   options: Parameters<typeof buildLeaderboardUrl>[0] = {},
-): Promise<any[]> {
-  const resp = await fetch(buildLeaderboardUrl(options), {
-    headers: { accept: "application/json" },
-  });
+): Promise<LeaderboardEntry[]> {
+  const page = await fetchLeaderboardPage(options);
+  return page.entries;
+}
 
-  if (!resp.ok) throw new Error(`leaderboard fetch failed: ${resp.status}`);
-  const data = await resp.json();
-  return Array.isArray(data) ? data : [];
+/** One cursor page of the leaderboard (entries + next cursor). */
+export async function fetchLeaderboardPage(
+  options: Parameters<typeof buildLeaderboardUrl>[0] = {},
+): Promise<LeaderboardPage> {
+  const { status, json, text } = await fetchJsonWithRetry(
+    buildLeaderboardUrl(options),
+    {},
+    "Polymarket leaderboard",
+  );
+
+  if (status >= 400) {
+    const errMsg =
+      json && typeof json === "object" && typeof (json as any).error === "string"
+        ? (json as any).error
+        : snippet(text);
+    throw new Error(`leaderboard fetch failed: ${status}${errMsg ? ` — ${errMsg}` : ""}`);
+  }
+
+  return parseLeaderboardPage(json);
 }
 
 /**
- * Fetches up to `limit` leaderboard entries, paging through the API's
- * 50-row pages until it runs dry or the offset cap is reached.
+ * Fetches up to `limit` leaderboard entries, walking v2 cursor pages until the
+ * board ends or the soft row cap is hit.
  */
 export async function fetchLeaderboardPages(
-  options: Omit<Parameters<typeof buildLeaderboardUrl>[0] & {}, "offset"> = {},
-): Promise<any[]> {
-  const total = Math.max(1, Math.floor(Number(options.limit) || 20));
-  const rows: any[] = [];
-  let offset = 0;
+  options: Omit<Parameters<typeof buildLeaderboardUrl>[0], "offset" | "cursor"> = {},
+): Promise<LeaderboardEntry[]> {
+  const total = Math.min(
+    LEADERBOARD_MAX_ROWS,
+    Math.max(1, Math.floor(Number(options.limit) || 20)),
+  );
+  const rows: LeaderboardEntry[] = [];
+  let cursor: string | null = null;
 
-  while (rows.length < total && offset <= LEADERBOARD_MAX_OFFSET) {
+  while (rows.length < total) {
     const pageSize = Math.min(LEADERBOARD_PAGE_LIMIT, total - rows.length);
-    const page = await fetchLeaderboard({ ...options, limit: pageSize, offset });
-    if (page.length === 0) break;
-    rows.push(...page);
-    if (page.length < pageSize) break;
-    offset += page.length;
+    const page = await fetchLeaderboardPage(
+      cursor
+        ? { cursor }
+        : { ...options, limit: pageSize },
+    );
+    if (page.entries.length === 0) break;
+    rows.push(...page.entries);
+    if (!page.hasMore || !page.nextCursor) break;
+    cursor = page.nextCursor;
+    // Be polite between pages even when not rate-limited.
+    await sleep(50);
   }
 
   return rows.slice(0, total);
@@ -113,7 +271,7 @@ export async function fetchLeaderboardPages(
  * @throws Error if the API request fails
  */
 export async function fetchTopTraders(limit = 50) {
-  const resp = await fetch(
+  const { status, json, text } = await fetchJsonWithRetry(
     "https://polymarketanalytics.com/api/traders-tag-performance",
     {
       method: "POST",
@@ -141,17 +299,21 @@ export async function fetchTopTraders(limit = 50) {
         maxTotalPositions: 56928,
       }),
     },
+    "Polymarket analytics traders",
   );
 
-  if (!resp.ok) throw new Error(`leaders fetch failed: ${resp.status}`);
-  const data = await resp.json();
+  if (status >= 400) {
+    throw new Error(`leaders fetch failed: ${status}${text ? ` — ${snippet(text)}` : ""}`);
+  }
 
   // Handle both array (direct) and object { data: [...] } formats
-  let traders = [];
-  if (Array.isArray(data)) {
-    traders = data;
+  let traders: unknown[] = [];
+  if (Array.isArray(json)) {
+    traders = json;
+  } else if (json && typeof json === "object" && Array.isArray((json as any).data)) {
+    traders = (json as any).data;
   } else {
-    console.error("Polymarket API returned non-array:", JSON.stringify(data));
+    console.error("Polymarket API returned non-array:", JSON.stringify(json));
     return [];
   }
 
@@ -165,7 +327,7 @@ export async function fetchTopTraders(limit = 50) {
  * @throws Error if the API request fails
  */
 export async function fetchTraderPositions(traderId: string) {
-  const resp = await fetch(
+  const { status, json, text } = await fetchJsonWithRetry(
     "https://polymarketanalytics.com/api/traders-positions",
     {
       method: "POST",
@@ -175,10 +337,13 @@ export async function fetchTraderPositions(traderId: string) {
       },
       body: JSON.stringify({ trader_id: traderId }),
     },
+    `Polymarket positions for ${traderId}`,
   );
 
-  if (!resp.ok) throw new Error(`positions fetch failed: ${resp.status}`);
-  return await resp.json();
+  if (status >= 400) {
+    throw new Error(`positions fetch failed: ${status}${text ? ` — ${snippet(text)}` : ""}`);
+  }
+  return json;
 }
 
 export interface TraderProfile {
@@ -210,53 +375,14 @@ export async function fetchTraderProfiles(
   }
 
   try {
-    // Fetch top traders which includes performance data
-    const resp = await fetch(
-      "https://polymarketanalytics.com/api/traders-tag-performance",
-      {
-        method: "POST",
-        headers: {
-          accept: "*/*",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          tag: "Overall",
-          sortColumn: "overall_gain",
-          sortDirection: "DESC",
-          minPnL: -100000000,
-          maxPnL: 100000000,
-          minActivePositions: 0,
-          maxActivePositions: 100000,
-          minWinAmount: 0,
-          maxWinAmount: 100000000,
-          minLossAmount: -100000000,
-          maxLossAmount: 0,
-          minWinRate: 0,
-          maxWinRate: 100,
-          minCurrentValue: 0,
-          maxCurrentValue: 100000000000,
-          minTotalPositions: 0,
-          maxTotalPositions: 100000,
-        }),
-      },
-    );
-
-    if (!resp.ok) {
-      console.error(`Trader profiles fetch failed: ${resp.status}`);
-      return profileMap;
-    }
-
-    const data = await resp.json();
-    const traders = Array.isArray(data) ? data : [];
-
-    // Create a lookup set for efficient address matching
+    const traders = (await fetchTopTraders(500)) as any[];
     const addressSet = new Set(addresses.map((a) => a.toLowerCase()));
 
     for (const trader of traders) {
       const traderAddress =
         trader.proxy_wallet || trader.proxyWallet || trader.address || "";
-      if (addressSet.has(traderAddress.toLowerCase())) {
-        profileMap.set(traderAddress.toLowerCase(), {
+      if (addressSet.has(String(traderAddress).toLowerCase())) {
+        profileMap.set(String(traderAddress).toLowerCase(), {
           address: traderAddress,
           userName: trader.user_name || trader.userName,
           profileImage: trader.profile_image || trader.profileImage,
@@ -378,15 +504,12 @@ export async function fetchTraderActivity(
     url.searchParams.set("side", side);
   }
 
-  const resp = await fetch(url, {
-    headers: { accept: "application/json" },
-  });
-
-  if (!resp.ok) {
-    throw new Error(`Activity fetch failed for ${user}: ${resp.status}`);
+  const { status, json, text } = await fetchJsonWithRetry(url, {}, `Activity fetch for ${user}`);
+  if (status >= 400) {
+    throw new Error(`Activity fetch failed for ${user}: ${status}${text ? ` — ${snippet(text)}` : ""}`);
   }
 
-  return (await resp.json()) as TraderActivity[];
+  return (Array.isArray(json) ? json : []) as TraderActivity[];
 }
 
 /**
@@ -429,7 +552,7 @@ export async function fetchAllTraderActivity(
     offset += limit;
 
     // Small delay to avoid rate limiting
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await sleep(100);
   }
 
   return allActivity;
