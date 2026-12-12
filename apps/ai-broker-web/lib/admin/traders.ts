@@ -107,7 +107,7 @@ export async function loadTopTraders(
       pnl: t.roiProfit ?? null,
       volume: t.totalTrades ?? null,
       winRate: toPercent(t.winRate),
-      profileUrl: `https://www.zulutrade.com/trader/${t.providerId}`,
+      profileUrl: `https://www.zulutrade.com/leader/${t.providerId}`,
       image: null,
       updatedAt: t.updatedAt ?? null,
     }));

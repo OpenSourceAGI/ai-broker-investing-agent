@@ -1,6 +1,5 @@
 import {
-  fetchLeaderboard,
-  LEADERBOARD_MAX_OFFSET,
+  fetchLeaderboardPages,
   fetchAllTraderActivity,
   type TraderActivity,
 } from "../api/leaderboard";
@@ -76,47 +75,15 @@ export async function fetchAndStoreTopTraders(
   } = {},
 ): Promise<string[]> {
   const { timePeriod = "all", orderBy = "VOL" } = options;
-  const traders: any[] = [];
 
-  // The data-api leaderboard serves at most 50 rows per request.
-  const batchSize = 50;
-  let offset = 0;
+  // data-api v2 pages with cursors; fetchLeaderboardPages walks them.
+  const traders = await fetchLeaderboardPages({ timePeriod, orderBy, limit });
 
-  while (traders.length < limit && offset <= LEADERBOARD_MAX_OFFSET) {
-    const requested = Math.min(batchSize, limit - traders.length);
-    const batch = await fetchLeaderboard({
-      timePeriod,
-      orderBy,
-      limit: requested,
-      offset,
-    });
-
-    if (!Array.isArray(batch) || batch.length === 0) {
-      break;
-    }
-
-    traders.push(...batch);
-    // Advance by what actually came back so a short page never skips rows.
-    offset += batch.length;
-    if (batch.length < requested) break;
-
-    // Small delay between fetches
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-
-  // Save leaderboard data to database
   if (traders.length > 0) {
     await saveLeaderboardData(traders);
   }
 
-  // Extract trader addresses
-  return traders
-    .map(
-      (t) =>
-        t.trader || t.proxyWallet || t.proxy_wallet || t.address || t.user,
-    )
-    .filter(Boolean)
-    .slice(0, limit);
+  return traders.map((t) => t.proxyWallet).filter(Boolean).slice(0, limit);
 }
 
 /**

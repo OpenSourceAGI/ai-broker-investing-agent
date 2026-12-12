@@ -3,11 +3,10 @@
  * API into D1, for the admin "top traders" section's sync button.
  */
 import { syncLeaderboard } from "investing-prediction";
-import { syncZuluTraders } from "investing-leaders";
-import { syncCopyTradingLeadersOrders } from "investing-leaders";
+import { syncZuluTraders, syncNvstlyLeaders } from "investing-leaders";
 import type { TraderSource } from "./traders";
 
-/** Most Polymarket leaderboard rows one admin sync pulls (the API pages by 50). */
+/** Most Polymarket leaderboard rows one admin sync pulls (v2 pages up to 1000). */
 export const MAX_POLYMARKET_SYNC = 500;
 
 export async function syncTraderSource(
@@ -27,7 +26,7 @@ export async function syncTraderSource(
     const result = await syncZuluTraders({ limit: options.limit });
     return { source, synced: result.traders };
   }
-  // Resolves to the array of leaders it saved.
-  const result: unknown = await syncCopyTradingLeadersOrders();
-  return { source, synced: Array.isArray(result) ? result.length : 0 };
+  // Rankings only — per-trader order fetches are too slow/rate-limited for admin sync.
+  const result = await syncNvstlyLeaders({ limit: options.limit });
+  return { source, synced: result.traders };
 }

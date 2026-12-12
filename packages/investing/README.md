@@ -359,14 +359,15 @@ Fetch active prediction markets from Polymarket.
 
 #### `fetchLeaderboard(options?)`
 
-Get Polymarket leaderboard of top traders.
+Get Polymarket data-api **v2** leaderboard of top traders (cursor-paged).
 
 **Options:**
 
 - `timePeriod` - '1d' | '7d' | '30d' | 'all'
-- `orderBy` - 'VOL' | 'PNL'
-- `limit` - Number of results (default: 20)
+- `orderBy` - 'VOL' | 'PNL' (mapped to v2 `sort_by` VOLUME/PNL)
+- `limit` - Number of results (default: 20, max 1000 per page)
 - `category` - Market category (default: 'overall')
+- `cursor` - Opaque v2 pagination cursor from a prior page
 
 ### Prediction-Market Agents & Arbitrage
 

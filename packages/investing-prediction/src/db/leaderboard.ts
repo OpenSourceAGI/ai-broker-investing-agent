@@ -51,29 +51,47 @@ export async function saveLeaderboardData(leaderboardData: any[]) {
   const now = Date.now();
 
   for (const entry of leaderboardData) {
+    const trader = String(entry.proxyWallet ?? entry.user_id ?? "").trim();
+    if (!trader) continue;
+
+    const rankRaw = entry.rank;
+    const rank =
+      typeof rankRaw === "number"
+        ? rankRaw
+        : typeof rankRaw === "string"
+          ? parseInt(rankRaw, 10)
+          : null;
+    const userName = entry.userName ?? entry.user_name ?? null;
+    const xUsername = entry.xUsername ?? entry.x_username ?? null;
+    const verifiedBadge = Boolean(entry.verifiedBadge ?? entry.verified);
+    const profileImage = entry.profileImage ?? entry.profile_image ?? null;
+    const vol = Number(entry.vol ?? entry.volume ?? 0) || 0;
+    const pnl = Number(entry.pnl ?? 0) || 0;
+    const safeRank = rank !== null && Number.isFinite(rank) ? rank : null;
+
     await db
       .insert(polymarketLeaders)
       .values({
-        trader: entry.proxyWallet,
-        rank: parseInt(entry.rank),
-        userName: entry.userName || null,
-        xUsername: entry.xUsername || null,
-        verifiedBadge: entry.verifiedBadge || false,
-        profileImage: entry.profileImage || null,
-        vol: entry.vol || 0,
-        pnl: entry.pnl || 0,
+        trader,
+        rank: safeRank,
+        userName,
+        xUsername,
+        verifiedBadge,
+        profileImage,
+        vol,
+        pnl,
         updatedAt: new Date(now),
       })
       .onConflictDoUpdate({
         target: polymarketLeaders.trader,
         set: {
-          rank: parseInt(entry.rank),
-          userName: entry.userName || null,
-          xUsername: entry.xUsername || null,
-          verifiedBadge: entry.verifiedBadge || false,
-          profileImage: entry.profileImage || null,
-          vol: entry.vol || 0,
-          pnl: entry.pnl || 0,
+          rank: safeRank,
+          userName,
+          xUsername,
+          verifiedBadge,
+          profileImage,
+          vol,
+          pnl,
           updatedAt: new Date(now),
         },
       });

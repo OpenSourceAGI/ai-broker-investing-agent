@@ -1,12 +1,14 @@
-import { grab, log } from "grab-url";
-import fs from "fs/promises";
-import { db } from 'investing-db';
-import { nvstlyLeaders, nvstlyTrades } from 'investing-db';
+import { db } from "investing-db";
+import { nvstlyLeaders, nvstlyTrades } from "investing-db";
 import { eq } from "drizzle-orm";
+import { fetchJsonWithRetry, snippet } from "./http";
 
-const LEADERS_FILE = "./data/leaders.json";
+const NVSTLY_API = "https://db.nvstly.com/api";
+const DEFAULT_NVSTLY_LIMIT = 100;
+export const MAX_NVSTLY_SYNC = 200;
+const TRADE_GAP_MS = 1000;
 
-interface Trader {
+export interface NvstlyTrader {
   /** The unique identifier of the trader. */
   id: string;
   /** The name of the trader. */
@@ -24,12 +26,12 @@ interface Trader {
   /** The average return per trade for the trader. */
   avgReturn: number;
   /** An array of trades associated with the trader. */
-  orders: Trade[];
+  orders?: NvstlyTrade[];
   /** The broker associated with the trader. */
-  broker: string;
+  broker?: string | null;
 }
 
-interface Trade {
+export interface NvstlyTrade {
   /** The stock symbol of the trade. */
   symbol: string;
   /** The type of trade: 'buy', 'sell', or 'short'. */
@@ -44,145 +46,168 @@ interface Trade {
   previousPrice?: number;
 }
 
-/**
- * NVSTLY API client for fetching trader rankings and trades.
- */
-class LeadersAPI {
-  api: any;
-  constructor() {
-    this.api = grab.instance({
-      baseURL: "https://db.nvstly.com/api",
-      post: true,
-      compress: false,
-    });
+const NVSTLY_HEADERS: Record<string, string> = {
+  accept: "application/json",
+  "content-type": "application/json",
+  "user-agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+  origin: "https://nvstly.com",
+  referer: "https://nvstly.com/",
+};
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function finiteNumber(value: unknown, fallback = 0): number {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** Maps one NVSTLY ranks row; returns null when id/name are missing. */
+export function normalizeNvstlyLeader(raw: unknown): NvstlyTrader | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const id = typeof row.id === "string" ? row.id.trim() : "";
+  const name = typeof row.name === "string" ? row.name.trim() : "";
+  if (!id || !name) return null;
+
+  return {
+    id,
+    name,
+    rank: Math.trunc(finiteNumber(row.rank)),
+    rep: finiteNumber(row.rep),
+    trades: Math.trunc(finiteNumber(row.trades)),
+    winRate: finiteNumber(row.winRate),
+    totalGain: finiteNumber(row.totalGain),
+    avgReturn: finiteNumber(row.avgReturn),
+    broker: typeof row.broker === "string" ? row.broker : null,
+  };
+}
+
+async function nvstlyPost(path: string, body: Record<string, unknown>, label: string): Promise<unknown> {
+  const { status, json, text } = await fetchJsonWithRetry(
+    `${NVSTLY_API}${path}`,
+    {
+      method: "POST",
+      headers: NVSTLY_HEADERS,
+      body: JSON.stringify(body),
+    },
+    label,
+  );
+
+  if (status >= 400) {
+    throw new Error(`${label} failed: HTTP ${status}${text ? ` — ${snippet(text)}` : ""}`);
   }
 
-  /**
-   * Fetches trader rankings from the NVSTLY API.
-   *
-   * @param {string} [time='1mo'] - The time frame for the rankings (e.g., '1mo', '3mo', '1y').
-   * @param {number} [limit=100] - Maximum number of traders to fetch
-   * @returns {Promise<Trader[]>} A promise that resolves to the trader rankings data.
-   */
-  getTraderRankings = async (time = "1mo", limit = 100): Promise<Trader[]> => {
-    try {
-      const response = await this.api(`/market/ranks`, {
-        time,
-        engines: ["stocks"],
-        limit, // Request more traders
-      });
+  return json;
+}
 
-      console.log(
-        `NVSTLY API Response: Fetched ${
-          response?.data?.data?.length || 0
-        } traders`
-      );
+/**
+ * Fetches trader rankings from the NVSTLY API.
+ * The upstream `limit` is advisory — the response is sliced client-side.
+ */
+export async function fetchNvstlyRankings(
+  time = "1mo",
+  limit = DEFAULT_NVSTLY_LIMIT,
+): Promise<NvstlyTrader[]> {
+  const safeLimit = Math.min(MAX_NVSTLY_SYNC, Math.max(1, Math.floor(limit)));
+  const json = await nvstlyPost(
+    "/market/ranks",
+    { time, engines: ["stocks"], limit: safeLimit },
+    "NVSTLY rankings fetch",
+  );
 
-      if (!response?.data?.data) {
-        console.error("Invalid response from NVSTLY API:", response);
-        return [];
-      }
+  const rows =
+    json && typeof json === "object" && Array.isArray((json as any).data)
+      ? ((json as any).data as unknown[])
+      : Array.isArray(json)
+        ? (json as unknown[])
+        : null;
 
-      const traders = response.data.data.map((trader: any) => ({
+  if (!rows) {
+    throw new Error(
+      `NVSTLY rankings fetch returned an unexpected shape: ${snippet(JSON.stringify(json ?? null))}`,
+    );
+  }
+
+  if ((json as any)?.err === true) {
+    throw new Error(`NVSTLY rankings fetch reported err=true: ${snippet(JSON.stringify(json))}`);
+  }
+
+  const traders = rows
+    .map(normalizeNvstlyLeader)
+    .filter((t): t is NvstlyTrader => t !== null)
+    .slice(0, safeLimit);
+
+  return traders;
+}
+
+/**
+ * Fetches trader order flow from the NVSTLY API.
+ */
+export async function fetchNvstlyTrades(
+  traderId: string,
+  time: string = "1mo",
+): Promise<NvstlyTrade[]> {
+  const json = await nvstlyPost(
+    "/accounts/trades",
+    {
+      id: traderId,
+      filter: {
+        frame: time,
+        engines: ["options", "stocks", "crypto", "forex"],
+      },
+    },
+    `NVSTLY trades for ${traderId}`,
+  );
+
+  const rows =
+    json && typeof json === "object" && Array.isArray((json as any).data)
+      ? ((json as any).data as any[])
+      : [];
+
+  return rows.map((trade) => {
+    const closed = Boolean(trade.closed);
+    const type: NvstlyTrade["type"] = trade.type === "short" ? "short" : closed ? "sell" : "buy";
+    const price = finiteNumber(trade.price);
+    const previousPrice = finiteNumber(trade.previousEntryPrice, Number.NaN);
+    return {
+      symbol: String(trade.symbol ?? ""),
+      type,
+      time: new Date(trade.lastModified ?? Date.now()).toISOString(),
+      price: Number(price.toFixed(2)),
+      ...((type === "short" || closed) && Number.isFinite(previousPrice)
+        ? { previousPrice: Number(previousPrice.toFixed(2)) }
+        : {}),
+      ...(closed ? { gain: Math.floor(finiteNumber(trade.gain)) } : {}),
+    };
+  }).filter((t) => t.symbol);
+}
+
+/** Upserts ranking rows into `nvstly_leaders`. */
+export async function saveNvstlyLeaders(traders: NvstlyTrader[]): Promise<number> {
+  let saved = 0;
+  const now = new Date();
+
+  for (const trader of traders) {
+    await db
+      .insert(nvstlyLeaders)
+      .values({
         id: trader.id,
         name: trader.name,
         rank: trader.rank,
         rep: trader.rep,
         trades: trader.trades,
-        winRate: Math.floor(trader.winRate),
-        totalGain: Math.floor(trader.totalGain),
-        avgReturn: Math.floor(trader.avgReturn),
-      }));
-
-      console.log(
-        `Successfully parsed ${traders.length} traders from NVSTLY API`
-      );
-      return traders;
-    } catch (error) {
-      console.error("Error fetching trader rankings:", error);
-      return [];
-    }
-  };
-
-  /**
-   * Fetches trader order flow from the NVSTLY API.
-   *
-   * @param {string} traderId - The ID of the trader to fetch trades for.
-   * @param {string} [time='1mo'] - The time frame for the trades (e.g., '1mo', '3mo', '1y').
-   * @returns {Promise<Trade[]>} A promise that resolves to the trader rankings data.
-   */
-  getTraderTrades = async (
-    traderId: string,
-    time: string = "1mo"
-  ): Promise<Trade[]> => {
-    try {
-      const response = await this.api("/accounts/trades", {
-        id: traderId,
-        filter: {
-          frame: time,
-          engines: ["options", "stocks", "crypto", "forex"],
-        },
-      });
-
-      if (!response?.data?.data) {
-        console.warn(`No trades data for trader ${traderId}`);
-        return [];
-      }
-
-      return response.data.data.map((trade: any) => {
-        return {
-          symbol: trade.symbol,
-          type: trade.type == "short" ? "short" : trade.closed ? "sell" : "buy",
-          time: new Date(trade.lastModified).toISOString(),
-          price: Number(trade.price.toFixed(2)),
-          ...((trade.type == "short" || trade.closed) && {
-            previousPrice: Number(trade.previousEntryPrice.toFixed(2)),
-          }),
-          ...(trade.closed && { gain: Math.floor(trade.gain) }),
-        };
-      }) as Trade[];
-    } catch (error) {
-      console.error(`Error fetching trades for trader ${traderId}:`, error);
-      return [];
-    }
-  };
-}
-
-export const myLeadersAPI = new LeadersAPI();
-
-export async function syncCopyTradingLeadersOrders() {
-  // Fetch up to 100 traders to get all available leaders
-  console.log("Starting NVSTLY sync - fetching all available leaders...");
-  const traders = await myLeadersAPI.getTraderRankings("1mo", 100);
-
-  if (!traders || traders.length === 0) {
-    console.log("Warning: No traders found from NVSTLY API");
-    return [];
-  }
-
-  console.log(`Found ${traders.length} NVSTLY traders to process`);
-
-  for (let i = 0; i < traders.length; i++) {
-    const trader = traders[i];
-    const traderId = trader.id;
-
-    console.log(
-      `Processing trader ${i + 1}/${traders.length}: ${trader.name} (Rank #${
-        trader.rank
-      })`
-    );
-
-    try {
-      // Fetch trader's trades
-      const trades = await myLeadersAPI.getTraderTrades(traderId);
-      traders[i].orders = trades;
-      console.log(`  ✓ Fetched ${trades.length} trades for ${trader.name}`);
-
-      // Save trader to database
-      await db
-        .insert(nvstlyLeaders)
-        .values({
-          id: trader.id,
+        winRate: trader.winRate,
+        totalGain: trader.totalGain,
+        avgReturn: trader.avgReturn,
+        broker: trader.broker || null,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: nvstlyLeaders.id,
+        set: {
           name: trader.name,
           rank: trader.rank,
           rep: trader.rep,
@@ -191,66 +216,94 @@ export async function syncCopyTradingLeadersOrders() {
           totalGain: trader.totalGain,
           avgReturn: trader.avgReturn,
           broker: trader.broker || null,
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: nvstlyLeaders.id,
-          set: {
-            name: trader.name,
-            rank: trader.rank,
-            rep: trader.rep,
-            trades: trader.trades,
-            winRate: trader.winRate,
-            totalGain: trader.totalGain,
-            avgReturn: trader.avgReturn,
-            broker: trader.broker || null,
-            updatedAt: new Date(),
-          },
-        });
+          updatedAt: now,
+        },
+      });
+    saved++;
+  }
 
-      // Delete old trades for this trader
-      await db.delete(nvstlyTrades).where(eq(nvstlyTrades.traderId, trader.id));
+  return saved;
+}
 
-      // Insert new trades
-      if (trades.length > 0) {
-        await db.insert(nvstlyTrades).values(
-          trades.map((trade, index) => ({
-            id: `${trader.id}-${trade.symbol}-${trade.time}-${index}`,
-            traderId: trader.id,
-            symbol: trade.symbol,
-            type: trade.type,
-            price: trade.price,
-            previousPrice: trade.previousPrice || null,
-            gain: trade.gain || null,
-            time: new Date(trade.time),
-            createdAt: new Date(),
-          }))
-        );
-      }
+async function saveNvstlyTraderTrades(traderId: string, trades: NvstlyTrade[]): Promise<void> {
+  await db.delete(nvstlyTrades).where(eq(nvstlyTrades.traderId, traderId));
+  if (trades.length === 0) return;
 
-      console.log(`  ✓ Saved ${trader.name} to database`);
+  await db.insert(nvstlyTrades).values(
+    trades.map((trade, index) => ({
+      id: `${traderId}-${trade.symbol}-${trade.time}-${index}`,
+      traderId,
+      symbol: trade.symbol,
+      type: trade.type,
+      price: trade.price,
+      previousPrice: trade.previousPrice ?? null,
+      gain: trade.gain ?? null,
+      time: new Date(trade.time),
+      createdAt: new Date(),
+    })),
+  );
+}
+
+/**
+ * Rankings-only sync for the admin top-traders table. Skips per-trader order
+ * fetches so a sync stays inside Worker time/rate limits.
+ */
+export async function syncNvstlyLeaders(options: { time?: string; limit?: number } = {}) {
+  const limit = Math.min(MAX_NVSTLY_SYNC, Math.max(1, Math.floor(options.limit ?? DEFAULT_NVSTLY_LIMIT)));
+  console.log(`Starting NVSTLY rankings sync (up to ${limit})...`);
+
+  const traders = await fetchNvstlyRankings(options.time ?? "1mo", limit);
+  if (traders.length === 0) {
+    console.log("NVSTLY rankings returned no traders");
+    return { traders: 0, fetched: 0 };
+  }
+
+  const saved = await saveNvstlyLeaders(traders);
+  console.log(`Saved ${saved} NVSTLY leaders`);
+  return { traders: saved, fetched: traders.length };
+}
+
+/**
+ * Full rankings + per-trader trades sync. Rate-limits between trade fetches.
+ * Prefer {@link syncNvstlyLeaders} for the admin top-traders button.
+ */
+export async function syncCopyTradingLeadersOrders(options: { time?: string; limit?: number } = {}) {
+  const limit = Math.min(MAX_NVSTLY_SYNC, Math.max(1, Math.floor(options.limit ?? DEFAULT_NVSTLY_LIMIT)));
+  console.log("Starting NVSTLY sync - fetching leaders and trades...");
+
+  const traders = await fetchNvstlyRankings(options.time ?? "1mo", limit);
+  if (!traders.length) {
+    console.log("Warning: No traders found from NVSTLY API");
+    return [];
+  }
+
+  await saveNvstlyLeaders(traders);
+
+  for (let i = 0; i < traders.length; i++) {
+    const trader = traders[i];
+    console.log(`Processing trader ${i + 1}/${traders.length}: ${trader.name} (Rank #${trader.rank})`);
+
+    try {
+      const trades = await fetchNvstlyTrades(trader.id, options.time ?? "1mo");
+      traders[i].orders = trades;
+      await saveNvstlyTraderTrades(trader.id, trades);
+      console.log(`  ✓ Saved ${trades.length} trades for ${trader.name}`);
     } catch (error) {
       console.error(`  ✗ Error processing trader ${trader.name}:`, error);
-      // Continue with next trader even if this one fails
       traders[i].orders = [];
     }
 
-    // Rate limiting - wait 1 second between each trader to avoid API throttling
     if (i < traders.length - 1) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await sleep(TRADE_GAP_MS);
     }
   }
 
-  // Save to JSON for backward compatibility
-  try {
-    await fs.writeFile(LEADERS_FILE, JSON.stringify(traders, null, 2));
-    console.log(`✓ Saved ${traders.length} traders to ${LEADERS_FILE}`);
-  } catch (error) {
-    console.error("Error saving to JSON file:", error);
-  }
-
-  console.log(
-    `\n✓ Successfully synced ${traders.length} NVSTLY traders to database`
-  );
+  console.log(`\n✓ Successfully synced ${traders.length} NVSTLY traders to database`);
   return traders;
 }
+
+/** @deprecated Use {@link fetchNvstlyRankings} / {@link fetchNvstlyTrades}. */
+export const myLeadersAPI = {
+  getTraderRankings: fetchNvstlyRankings,
+  getTraderTrades: fetchNvstlyTrades,
+};

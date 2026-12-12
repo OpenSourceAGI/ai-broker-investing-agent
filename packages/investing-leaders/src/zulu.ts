@@ -1,23 +1,27 @@
-import { db } from 'investing-db';
-import { zuluTraders, zuluCurrencyStats } from 'investing-db';
+import { db } from "investing-db";
+import { zuluTraders, zuluCurrencyStats } from "investing-db";
 import { eq, desc, asc, sql } from "drizzle-orm";
+import { fetchJsonWithRetry, snippet } from "./http";
 
 // ============================================================================
 // Fetching Functions
 // ============================================================================
 
-const ZULU_GATEWAY = "https://www.zulutrade.com/zulutrade-gateway";
+/**
+ * ZuluTrade's public leaders API (post-2025 connector-hub). The old
+ * `zulutrade-gateway/.../topTraders/...` routes 404; the leaders page talks to
+ * `client-api.zulutrade.com/connector-hub/leaders`.
+ */
+const ZULU_API = "https://client-api.zulutrade.com";
+const ZULU_LEADERS_PATH = "/connector-hub/leaders";
 
 /** Most traders one list sync saves (one D1 upsert each). */
 export const MAX_ZULU_SYNC = 200;
 const DEFAULT_ZULU_SYNC = 100;
-const ZULU_TIMEOUT_MS = 20_000;
 
 /**
- * ZuluTrade's gateway is a browser API, and Workers' fetch sends no
- * User-Agent or Origin by default, so send the ones its own site would. The
- * `sec-fetch-*` headers the old code sent are browser-controlled and only
- * made the request look forged.
+ * Browser-like headers: Workers' fetch sends no User-Agent/Origin by default
+ * and some Zulu edges reject those bare requests.
  */
 const ZULU_HEADERS: Record<string, string> = {
   accept: "application/json, text/plain, */*",
@@ -25,85 +29,101 @@ const ZULU_HEADERS: Record<string, string> = {
   "user-agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
   origin: "https://www.zulutrade.com",
-  referer: "https://www.zulutrade.com/",
+  referer: "https://www.zulutrade.com/leaders",
 };
 
-function snippet(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > 160 ? `${flat.slice(0, 160)}…` : flat;
+function zuluUrl(path: string, query: Record<string, string | number | undefined> = {}): URL {
+  const url = new URL(path, ZULU_API);
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === "") continue;
+    url.searchParams.set(key, String(value));
+  }
+  return url;
 }
 
-/** GETs a ZuluTrade gateway URL and parses JSON, with errors that say what went wrong. */
-async function zuluGet(url: string, label: string): Promise<any> {
-  let resp: Response;
-  try {
-    resp = await fetch(url, {
-      headers: ZULU_HEADERS,
-      signal: AbortSignal.timeout(ZULU_TIMEOUT_MS),
-    });
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${label} request failed: ${reason}`);
+/** GETs a ZuluTrade connector-hub URL and parses JSON. */
+async function zuluGet(url: URL, label: string): Promise<unknown> {
+  const { status, json, text } = await fetchJsonWithRetry(url, { headers: ZULU_HEADERS }, label);
+
+  if (status >= 400) {
+    throw new Error(`${label} failed: HTTP ${status}${text ? ` — ${snippet(text)}` : ""}`);
   }
 
-  const text = await resp.text().catch(() => "");
-  if (!resp.ok) {
-    throw new Error(`${label} failed: HTTP ${resp.status}${text ? ` — ${snippet(text)}` : ""}`);
+  // connector-hub wraps payloads as { info, msg, data }.
+  if (json && typeof json === "object" && "info" in (json as object)) {
+    const body = json as { info?: string; msg?: unknown; data?: unknown };
+    if (body.info && body.info !== "OK") {
+      const msg =
+        typeof body.msg === "object" && body.msg && "msg" in (body.msg as object)
+          ? String((body.msg as { msg: unknown }).msg)
+          : typeof body.msg === "string"
+            ? body.msg
+            : snippet(JSON.stringify(body));
+      throw new Error(`${label} failed: ${msg}`);
+    }
+    return body.data;
   }
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`${label} returned a non-JSON response (likely a bot check): ${snippet(text)}`);
-  }
+
+  return json;
 }
 
-export async function fetchZuluTraders(): Promise<any[]> {
-  const data = await zuluGet(
-    `${ZULU_GATEWAY}/api/providers/performance/topTraders/75932/search?flavorId=1&accessingFlavorId=1`,
-    "Zulu top traders fetch",
+/**
+ * Fetches the public ZuluTrade leaders board. `limit` is applied server-side
+ * when possible (`?limit=`), then sliced client-side as a backstop.
+ */
+export async function fetchZuluTraders(options: { limit?: number } = {}): Promise<any[]> {
+  const limit = Math.min(
+    MAX_ZULU_SYNC,
+    Math.max(1, Math.floor(options.limit ?? DEFAULT_ZULU_SYNC)),
   );
-  if (!Array.isArray(data?.result)) {
+  const data = await zuluGet(zuluUrl(ZULU_LEADERS_PATH, { limit }), "Zulu top traders fetch");
+
+  if (!Array.isArray(data)) {
     throw new Error(
-      `Zulu top traders fetch returned an unexpected shape (no \`result\` array): ${snippet(JSON.stringify(data ?? null))}`,
+      `Zulu top traders fetch returned an unexpected shape (expected array): ${snippet(JSON.stringify(data ?? null))}`,
     );
   }
-  return data.result;
+
+  return data.slice(0, limit);
 }
 
+/**
+ * Best-effort detail refresh: connector-hub detail routes need auth, so re-read
+ * the public list and keep the matching leaders.
+ */
 export async function fetchZuluTraderDetail(providerId: number) {
-  return zuluGet(
-    `${ZULU_GATEWAY}/v2/api/providers/${providerId}/thi/init?accessingFlavorId=1&flavor=global`,
-    `Zulu trader ${providerId} detail fetch`,
-  );
+  const leaders = await fetchZuluTraders({ limit: MAX_ZULU_SYNC });
+  const match = leaders.find((row) => Number(row?.id) === providerId);
+  if (!match) {
+    throw new Error(`Zulu trader ${providerId} detail fetch: not found on public leaders board`);
+  }
+  return match;
 }
 
 // ============================================================================
 // Normalization
 // ============================================================================
 
-/**
- * Timeframes (in days) to read per-period stats from, in order of preference.
- * The top-traders list carries only "180"; the detail endpoint carries every
- * period from "1" up, so taking the first key there read 1-day stats.
- */
-const PREFERRED_TIMEFRAMES = ["180", "365", "10000", "90", "30"];
-
 function num(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 function date(value: unknown): Date | null {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? new Date(value) : null;
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) return new Date(value);
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? new Date(parsed) : null;
+  }
+  return null;
 }
 
-function pickTimeframe(timeframeStats: unknown): Record<string, any> {
-  if (!timeframeStats || typeof timeframeStats !== "object") return {};
-  const byId = timeframeStats as Record<string, any>;
-  for (const id of PREFERRED_TIMEFRAMES) {
-    if (byId[id] && typeof byId[id] === "object") return byId[id];
+function pickAum(raw: any): number {
+  if (typeof raw?.aum === "number") return raw.aum;
+  if (typeof raw?.aum === "string") {
+    const n = Number(raw.aum);
+    return Number.isFinite(n) ? n : 0;
   }
-  const first = Object.values(byId)[0];
-  return first && typeof first === "object" ? first : {};
+  return num(raw?.stats?.aum);
 }
 
 export interface NormalizedZuluTrader {
@@ -112,21 +132,112 @@ export interface NormalizedZuluTrader {
 }
 
 /**
- * Maps one ZuluTrade trader into a `zulu_traders` row. Accepts both shapes
- * the gateway serves: a top-traders list element (`{ trader: {...} }`, with
- * `timeframeStats` and `currencyStats` nested in `overallStats`) and a detail
- * `trader.stats` object (with them as siblings of `overallStats`). Returns
- * null for an element without a provider id or profile instead of throwing,
- * so one malformed entry can't abort the whole sync.
+ * Maps one connector-hub leader (or a legacy gateway list/detail element) into
+ * a `zulu_traders` row. Returns null for entries without a stable numeric id
+ * so one malformed row cannot abort the whole sync.
  */
 export function normalizeZuluTrader(raw: any, now = new Date()): NormalizedZuluTrader | null {
+  // Legacy gateway shape: { trader: { providerId, profile, overallStats, ... } }
+  if (raw?.trader && typeof raw.trader === "object") {
+    return normalizeLegacyZuluTrader(raw, now);
+  }
+  if (raw?.providerId && raw?.profile) {
+    return normalizeLegacyZuluTrader(raw, now);
+  }
+
+  const providerId = raw?.id;
+  if (typeof providerId !== "number" || !Number.isFinite(providerId)) return null;
+
+  const stats = raw.stats && typeof raw.stats === "object" ? raw.stats : {};
+  const rankData =
+    raw.rank_selection_data && typeof raw.rank_selection_data === "object"
+      ? raw.rank_selection_data
+      : {};
+  const user = raw.user && typeof raw.user === "object" ? raw.user : {};
+  const copier = raw.copier && typeof raw.copier === "object" ? raw.copier : {};
+  const activity = raw.activity_status && typeof raw.activity_status === "object" ? raw.activity_status : {};
+  const name =
+    (typeof raw.leader_display_name === "string" && raw.leader_display_name) ||
+    (typeof user.username === "string" && user.username) ||
+    `Leader ${providerId}`;
+
+  const instruments = Array.isArray(stats.instruments) ? stats.instruments : [];
+
+  return {
+    row: {
+      providerId,
+      name,
+      strategyDesc:
+        (typeof raw.leader_description === "string" && raw.leader_description) ||
+        (typeof raw.strategy_detail?.leader_description === "string" &&
+          raw.strategy_detail.leader_description) ||
+        null,
+      countryCode: typeof user.iso2_country === "string" ? user.iso2_country : null,
+      countryName: null,
+      brokerName:
+        (typeof raw.platform === "string" && raw.platform) ||
+        (typeof raw.act_platform === "string" && raw.act_platform) ||
+        null,
+      balance: pickAum(raw),
+      equity: pickAum(raw),
+      followers: num(copier.total_copier_count ?? copier.active_copier_count ?? stats.coppiers),
+      liveFollowers: num(copier.active_copier_count),
+      roiAnnualized: num(stats.roi_1y ?? stats.roi_overall ?? rankData.roiPct),
+      roiProfit: num(stats.all_time_profits ?? stats.net_pnl ?? rankData.roiPct),
+      zuluRank: num(raw.rank ?? stats.rank),
+      bestTrade: 0,
+      worstTrade: 0,
+      profitableTrades: 0,
+      losingTrades: 0,
+      avgDrawdown: num(stats.drawdown ?? rankData.maxDrawdownPct),
+      maxDrawdown: num(stats.drawdown ?? rankData.maxDrawdownPct),
+      maxDrawdownPercent: num(rankData.maxDrawdownPct ?? stats.drawdown),
+      leverage: 0,
+      isEa: 0,
+      currencies: instruments
+        .map((item: unknown) => (typeof item === "string" ? item : (item as any)?.symbol))
+        .filter(Boolean)
+        .join(","),
+      weeks: 0,
+      demo: String(raw.platform ?? "").toUpperCase() === "DEMO" ? 1 : 0,
+      avgTradeSeconds: 0,
+      avgPnlPerTrade: 0,
+      winRate: 0,
+      totalTrades: 0,
+      pageVisits: num(raw.watcher_count),
+      includedInWatchlist: num(raw.watcher_count),
+      registrationDate: date(activity?.timestamps?.created_at ?? user.created_at),
+      lastOpenTradeDate: date(activity?.last_activity ?? activity?.timestamps?.last_outgoing),
+      updatedAt: now,
+    },
+    currencyStats: [],
+  };
+}
+
+/** Legacy gateway list/detail shape kept so older fixtures still normalize. */
+function normalizeLegacyZuluTrader(raw: any, now: Date): NormalizedZuluTrader | null {
+  const PREFERRED_TIMEFRAMES = ["180", "365", "10000", "90", "30"];
   const trader = raw?.trader && typeof raw.trader === "object" ? raw.trader : raw;
   const providerId = trader?.providerId ?? trader?.profile?.id;
   const profile = trader?.profile;
   if (typeof providerId !== "number" || !Number.isFinite(providerId) || !profile) return null;
 
   const stats = trader.overallStats ?? {};
-  const tf = pickTimeframe(trader.timeframeStats ?? stats.timeframeStats);
+  const timeframeStats = trader.timeframeStats ?? stats.timeframeStats;
+  let tf: Record<string, any> = {};
+  if (timeframeStats && typeof timeframeStats === "object") {
+    const byId = timeframeStats as Record<string, any>;
+    for (const id of PREFERRED_TIMEFRAMES) {
+      if (byId[id] && typeof byId[id] === "object") {
+        tf = byId[id];
+        break;
+      }
+    }
+    if (!Object.keys(tf).length) {
+      const first = Object.values(byId)[0];
+      tf = first && typeof first === "object" ? first : {};
+    }
+  }
   const currencyStats = Array.isArray(trader.currencyStats)
     ? trader.currencyStats
     : Array.isArray(stats.currencyStats)
@@ -292,17 +403,17 @@ export async function searchZuluTraders(filters: any) {
 
   if (filters.minRoi) {
     query = query.where(
-      sql`${zuluTraders.roiAnnualized} >= ${filters.minRoi}`
+      sql`${zuluTraders.roiAnnualized} >= ${filters.minRoi}`,
     ) as any;
   }
   if (filters.minWinRate) {
     query = query.where(
-      sql`${zuluTraders.winRate} >= ${filters.minWinRate}`
+      sql`${zuluTraders.winRate} >= ${filters.minWinRate}`,
     ) as any;
   }
   if (filters.maxDrawdown) {
     query = query.where(
-      sql`${zuluTraders.maxDrawdownPercent} <= ${filters.maxDrawdown}`
+      sql`${zuluTraders.maxDrawdownPercent} <= ${filters.maxDrawdown}`,
     ) as any;
   }
   if (filters.isEa !== undefined) {
@@ -322,12 +433,17 @@ export async function syncZuluTraders(options: { limit?: number } = {}) {
   const limit = Math.min(MAX_ZULU_SYNC, Math.max(1, Math.floor(options.limit ?? DEFAULT_ZULU_SYNC)));
   console.log(`Starting Zulu sync (up to ${limit} traders)...`);
 
-  const fetched = await fetchZuluTraders();
-  const saved = await saveZuluTraders(fetched.slice(0, limit), { currencyStats: false });
+  const fetched = await fetchZuluTraders({ limit });
+  if (fetched.length === 0) {
+    console.log("Zulu leaders board returned no traders");
+    return { traders: 0, fetched: 0 };
+  }
+
+  const saved = await saveZuluTraders(fetched, { currencyStats: false });
 
   console.log(`Saved ${saved} of ${fetched.length} Zulu traders`);
-  if (fetched.length > 0 && saved === 0) {
-    throw new Error(`ZuluTrade returned ${fetched.length} traders but none had a provider id and profile`);
+  if (saved === 0) {
+    throw new Error(`ZuluTrade returned ${fetched.length} traders but none had a usable id`);
   }
 
   return { traders: saved, fetched: fetched.length };
@@ -336,18 +452,10 @@ export async function syncZuluTraders(options: { limit?: number } = {}) {
 export async function syncZuluTraderDetails(providerIds: number[]) {
   console.log(`Syncing details for ${providerIds.length} traders...`);
 
-  const details = [];
-  for (const id of providerIds) {
-    try {
-      const detail = await fetchZuluTraderDetail(id);
-      if (detail?.trader?.stats) details.push(detail.trader.stats);
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    } catch (error: any) {
-      console.error(`Failed to fetch trader ${id}:`, error.message);
-    }
-  }
-
-  const saved = details.length > 0 ? await saveZuluTraders(details) : 0;
+  const wanted = new Set(providerIds);
+  const leaders = await fetchZuluTraders({ limit: MAX_ZULU_SYNC });
+  const details = leaders.filter((row) => wanted.has(Number(row?.id)));
+  const saved = details.length > 0 ? await saveZuluTraders(details, { currencyStats: false }) : 0;
 
   console.log(`Saved ${saved} trader details`);
   return { details: saved };
