@@ -1,0 +1,49 @@
+{
+  "name": "investing-stocks",
+  "version": "0.1.313",
+  "description": "Stock metadata, quotes, SEC filings, and signal-only strategies",
+  "license": "rights.institute/prosper",
+  "author": "vtempest",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OpenSourceAGI/ai-broker-investing-agent.git",
+    "directory": "packages/investing-stocks"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./stock-names-data/*": "./src/stock-names-data/*"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noCheck",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "test:coverage": "vitest run --coverage --passWithNoTests",
+    "clean": "rm -rf dist coverage .turbo"
+  },
+  "dependencies": {
+    "yahoo-finance2": "^3.10.2",
+    "sec-edgar-toolkit": "^0.1.1",
+    "axios": "^1.13.2",
+    "date-fns": "4.1.0",
+    "investing-core": "workspace:*",
+    "investing-alpaca": "workspace:*",
+    "investing-db": "workspace:*",
+    "drizzle-orm": "^0.45.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.3",
+    "@vitest/coverage-v8": "^3.2.7",
+    "typescript": "^5.9.3",
+    "vitest": "^3.0.0"
+  }
+}

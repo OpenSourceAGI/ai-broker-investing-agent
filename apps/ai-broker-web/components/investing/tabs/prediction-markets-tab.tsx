@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { PolymarketPriceChart } from "@/components/investing/charts/polymarket-price-chart"
 import { ChangeIcon } from "@/components/investing/stock-ticker/change-icon"
 import { cn } from "@/lib/utils"
-import { POLYMARKET_CATEGORIES } from "@/packages/investing/src/prediction/constants"
+import { POLYMARKET_CATEGORIES } from "investing-prediction"
 
 interface PolymarketMarket {
   id: string
@@ -268,7 +268,9 @@ export function PredictionMarketsTab() {
         },
         body: JSON.stringify({
           maxMarkets: 1000,
-          syncPriceHistory: true
+          // Markets upsert is the primary goal; price history is opt-in and
+          // processed page-by-page with a wall-time budget on the Worker.
+          syncPriceHistory: false,
         })
       })
       const data = await response.json()

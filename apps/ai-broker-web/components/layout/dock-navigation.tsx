@@ -1,4 +1,4 @@
-import { Search } from "lucide-react"
+import { Search, Sparkles } from "lucide-react"
 import {
   GraphChartIcon,
   PredictCheckboxesIcon,
@@ -26,6 +26,7 @@ export const dockNavigationGroups: DockNavigationGroup[] = [
     items: [
       { name: "Stocks", href: "/stock", icon: GraphChartIcon },
       { name: "Predict", href: "/predict", icon: PredictCheckboxesIcon },
+      { name: "Internal", href: "/internal-markets", icon: Sparkles },
     ],
   },
   {

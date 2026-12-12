@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getQuotes } from "@/packages/investing/src/stocks/unified-quote-service";
-import { yahooFinanceWrapper as yahooFinance } from "@/packages/investing/src/stocks/yahoo-finance-wrapper";
-import { quoteCacheService } from "@/packages/investing/src/stocks/quote-cache-service";
+import { getQuotes } from "investing-stocks";
+import { yahooFinanceWrapper as yahooFinance } from "investing-stocks";
+import { quoteCacheService } from "investing-stocks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

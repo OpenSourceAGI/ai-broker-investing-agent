@@ -9,7 +9,7 @@
  * importantly — keeps an unknown ticker from being reported as a 500, which
  * reads as "our server is broken" when it means "no such stock".
  */
-import stockNamesData from '@/packages/investing/src/stock-names-data/stock-names.json'
+import stockNamesData from 'investing-stocks/stock-names-data/stock-names.json'
 
 /** `[symbol, name, industryId, marketCap, flags]` as stored in stock-names.json. */
 type StockNameEntry = [string, string, number, number, number]

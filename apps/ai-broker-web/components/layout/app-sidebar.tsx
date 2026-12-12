@@ -5,7 +5,7 @@ import { Suspense } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Search } from "lucide-react"
+import { Search, Sparkles, Wallet } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -19,7 +19,6 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar"
-import { SettingsDialog } from "@/components/settings/settings-dialog"
 import { SidebarSearch } from "./sidebar-search"
 import { SidebarUserMenu } from "./sidebar-user-menu"
 import { useQwkSearchConnectOutcome } from "@/components/qwksearch/connect-auth"
@@ -39,6 +38,7 @@ const navigationGroups = [
     items: [
       { name: "Analyze Strategy", href: "/stock", icon: GraphChartIcon },
       { name: "Prediction Markets", href: "/predict", icon: PredictCheckboxesIcon },
+      { name: "Internal Markets", href: "/internal-markets", icon: Sparkles },
     ],
   },
   {
@@ -58,6 +58,7 @@ const navigationGroups = [
     title: "Risk & Portfolio",
     items: [
       { name: "Portfolio Management", href: "/portfolio", icon: IndicatorsIcon },
+      { name: "Crypto Wallet", href: "/wallet", icon: Wallet },
     ],
   },
 ]
@@ -137,14 +138,12 @@ function AppSidebarContent({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SettingsDialog
-                  trigger={
-                    <SidebarMenuButton tooltip="Settings">
-                      <SettingsIcon className="w-6 h-6 shrink-0" />
-                      <span className="group-data-[collapsible=icon]:hidden">Settings</span>
-                    </SidebarMenuButton>
-                  }
-                />
+                <SidebarMenuButton asChild isActive={pathname === '/settings'} tooltip="Settings">
+                  <Link href="/settings">
+                    <SettingsIcon className="w-6 h-6 shrink-0" />
+                    <span className="group-data-[collapsible=icon]:hidden">Settings</span>
+                  </Link>
+                </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton

@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createLLM } from '@/packages/investing/src/trading-agents/utils/llm-client'
-import { TradingConfig } from '@/packages/investing/src/trading-agents/types'
+import { createLLM } from 'investing-trading-agents'
+import { TradingConfig } from 'investing-trading-agents'
 import {
   safeAlpacaTools,
   alpacaMCPTools
-} from '@/packages/investing/src/trading-agents/tools/alpaca-mcp-tools'
+} from 'investing-trading-agents/tools/alpaca-mcp-tools'
 import {
   tradingTools,
   toolsToOpenAIFunctions,
   executeTool
-} from '@/packages/investing/src/trading-agents/tools/langchain-tools'
+} from 'investing-trading-agents'
 
 interface ChatMessage {
   role: 'user' | 'assistant' | 'system'

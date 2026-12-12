@@ -10,7 +10,7 @@
  * run it against a real in-memory SQLite database.
  */
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
-import { listingControls, polymarketMarkets } from "@/packages/investing/src/db/schema";
+import { listingControls, polymarketMarkets } from "investing-db";
 import type { AdminDB } from "./db";
 
 export const PM_MARKET_KIND = "pm-market";

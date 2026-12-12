@@ -200,9 +200,7 @@ export class CftcCotFetcher implements Fetcher<CftcCotQuery, CftcCotData> {
       for (const [key, value] of Object.entries(values)) {
         const lowerKey = key.toLowerCase();
 
-        if (stringCols.includes(lowerKey) && value) {
-          newValues[lowerKey] = String(value);
-        } else if (key === 'report_date_as_yyyy_mm_dd') {
+        if (key === 'report_date_as_yyyy_mm_dd') {
           newValues['date'] = String(value).split('T')[0];
         } else if (key === 'yyyy_report_week_ww') {
           newValues['report_week'] = String(value);
@@ -212,6 +210,8 @@ export class CftcCotFetcher implements Fetcher<CftcCotQuery, CftcCotData> {
           newValues['commodity'] = String(value);
         } else if (key === 'commodity_subgroup_name') {
           newValues['commodity_subgroup'] = String(value);
+        } else if (stringCols.includes(lowerKey) && value) {
+          newValues[lowerKey] = String(value);
         } else if (lowerKey.startsWith('pct_') && value) {
           newValues[lowerKey.replace(/__/g, '_')] = Number(value) / 100;
         } else if (lowerKey.startsWith('conc_') && value) {

@@ -58,13 +58,13 @@ export class NasdaqQuoteFetcher implements Fetcher<NasdaqQuoteQuery, NasdaqQuote
       NasdaqQuoteDataSchema.parse({
         symbol: query.symbol,
         name: item.companyName,
-        last_price: parseFloat(item.primaryData?.lastSalePrice?.replace('$', '') || '0'),
+        last_price: parseFloat(item.primaryData?.lastSalePrice?.replace(/[$,]/g, '') || '0'),
         change: parseFloat(item.primaryData?.netChange || '0'),
         percent_change: parseFloat(
           item.primaryData?.percentageChange?.replace('%', '') || '0'
         ),
-        high: parseFloat(item.keyStats?.High?.value?.replace('$', '') || '0'),
-        low: parseFloat(item.keyStats?.Low?.value?.replace('$', '') || '0'),
+        high: parseFloat(item.keyStats?.High?.value?.replace(/[$,]/g, '') || '0'),
+        low: parseFloat(item.keyStats?.Low?.value?.replace(/[$,]/g, '') || '0'),
         volume: parseInt(item.keyStats?.Volume?.value?.replace(/,/g, '') || '0'),
         timestamp: item.primaryData?.lastTradeTimestamp,
       })

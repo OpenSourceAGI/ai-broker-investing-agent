@@ -2,9 +2,9 @@
  * @fileoverview Refreshes one copy-trading source's leaders from its upstream
  * API into D1, for the admin "top traders" section's sync button.
  */
-import { syncLeaderboard } from "@/packages/investing/src/prediction";
-import { syncZuluTraders } from "@/packages/investing/src/leaders/zulu";
-import { syncCopyTradingLeadersOrders } from "@/packages/investing/src/leaders/nvsty-leaders";
+import { syncLeaderboard } from "investing-prediction";
+import { syncZuluTraders } from "investing-leaders";
+import { syncCopyTradingLeadersOrders } from "investing-leaders";
 import type { TraderSource } from "./traders";
 
 /** Most Polymarket leaderboard rows one admin sync pulls (the API pages by 50). */

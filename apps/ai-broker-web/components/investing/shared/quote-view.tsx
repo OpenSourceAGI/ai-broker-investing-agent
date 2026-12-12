@@ -21,6 +21,7 @@ import { useSession } from "@/lib/auth/client"
 import { DynamicStockChart } from "@/components/investing/charts/dynamic-stock-chart"
 import { useDebouncedSymbol } from "@/lib/stocks/use-debounced-symbol"
 import { TradeModal } from "@/components/investing/trading/trade-modal"
+import { readJson } from "@/lib/api/read-json"
 
 // Helper function to get stock logo URLs
 function getStockLogoUrl(symbol: string, useGithub: boolean = true): string {
@@ -196,7 +197,7 @@ export function QuoteView({ symbol: inputSymbol, showBackButton = true, tradeSig
 
         // Import sectors-industries data
         // Format: { sectors: { name: number }, industries: [[id, name, emoji, sectorId], ...] }
-        const sectorsIndustriesData = await import('@/packages/investing/src/stock-names-data/sectors-industries.json')
+        const sectorsIndustriesData = await import('investing-stocks/stock-names-data/sectors-industries.json')
         const industries = sectorsIndustriesData.industries as Array<[number, string, string, number]>
         const sectors = sectorsIndustriesData.sectors as Record<string, number>
 
@@ -372,7 +373,7 @@ export function QuoteView({ symbol: inputSymbol, showBackButton = true, tradeSig
             `/api/stocks/historical/${encodeURIComponent(symbol)}?range=${range}&interval=1d`,
             { signal: controller.signal },
           )
-          return res.json()
+          return readJson(res)
         }
 
         // Shorter ranges are a fallback for symbols whose history does not go
@@ -635,6 +636,7 @@ export function QuoteView({ symbol: inputSymbol, showBackButton = true, tradeSig
           initialRange="1y"
           interval="1d"
           performance={performance}
+          tradeSignals={tradeSignals}
         />
 
         {/* Key Stats Grid */}

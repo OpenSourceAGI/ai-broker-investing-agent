@@ -15,7 +15,7 @@ config({ path: '../../.env' })
 import {
   createD1HttpDriver,
   getD1HttpCredentials,
-} from '../../../packages/investing/src/db/d1-http'
+} from 'investing-db'
 
 async function testConnection() {
   console.log('Testing Cloudflare D1 connection over the REST API...\n')

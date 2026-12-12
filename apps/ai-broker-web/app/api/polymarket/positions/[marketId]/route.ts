@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getMarketPositions, fetchMarketOrderBook, saveMarketPositions } from '@/packages/investing/src/prediction'
+import { getMarketPositions, fetchMarketOrderBook, saveMarketPositions } from 'investing-prediction'
 
 export const dynamic = 'force-dynamic'
 

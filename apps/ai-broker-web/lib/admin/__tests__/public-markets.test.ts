@@ -9,12 +9,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createClient } from '@libsql/client'
 import { drizzle } from 'drizzle-orm/libsql'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
-import { listingControls, polymarketMarkets } from '@/packages/investing/src/db/schema'
+import { listingControls, polymarketMarkets } from 'investing-db'
 import type { AdminDB } from '../db'
 
 const holder = vi.hoisted(() => ({ db: null as unknown }))
 
-vi.mock('@/packages/investing/src/db', () => ({
+vi.mock('investing-db', () => ({
   db: new Proxy(
     {},
     {
@@ -31,7 +31,7 @@ import {
   getMarkets,
   getMarketsByCategory,
   searchMarketsInDB,
-} from '@/packages/investing/src/prediction/db/markets'
+} from 'investing-prediction'
 import { setMarketsPublished } from '../listings'
 
 function createTableSql(table: SQLiteTable): string {
@@ -121,6 +121,28 @@ describe('public market queries respect admin publishing', () => {
     await setMarketsPublished(adminDb, ['a', 'c'], false, null)
     const grouped = await getMarketsByCategory()
     expect(grouped.Elections.map((m: { id: string }) => m.id)).toEqual(['b'])
+  })
+
+  it('leaves out closed and expired markets that sync never re-fetched', async () => {
+    const db = holder.db as AdminDB
+    await db.insert(polymarketMarkets).values([
+      market('closed', 40, { closed: true }),
+      market('expired', 35, { endDate: '2020-01-01T00:00:00Z' }),
+      market('future', 1, { endDate: '2999-01-01T00:00:00Z' }),
+    ])
+    expect((await getMarkets()).map((m) => m.id)).toEqual(['a', 'b', 'c', 'future'])
+    expect((await searchMarketsInDB('question')).map((m) => m.id)).toEqual(['a', 'b', 'c', 'future'])
+    const grouped = await getMarketsByCategory()
+    expect(grouped.Elections.map((m: { id: string }) => m.id)).toEqual(['a', 'b', 'c', 'future'])
+    expect((await getMarkets({ activeOnly: false })).map((m) => m.id)).toEqual([
+      'closed',
+      'expired',
+      'a',
+      'b',
+      'c',
+      'd',
+      'future',
+    ])
   })
 
   it('ignores a stock decision that happens to share the market id', async () => {

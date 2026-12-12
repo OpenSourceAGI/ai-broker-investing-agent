@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { fetchMarketSummary } from '@/packages/investing/src/prediction'
+import { fetchMarketSummary } from 'investing-prediction'
 
 export async function POST(request: NextRequest) {
   try {

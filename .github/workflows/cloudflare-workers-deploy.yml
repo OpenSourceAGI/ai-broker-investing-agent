@@ -2,10 +2,16 @@ name: Build and deploy web and .com apps to Cloudflare Workers
 
 on:
   push:
+    # Default branch is `master`. Watching only `main` left autoinvestment.broker
+    # on a Nov 2026 Worker build after the Polymarket sync-all OOM fix landed on
+    # master (#233) and never deployed.
     branches:
+      - master
       - main
     paths:
       - 'apps/**'
+      # Sync/API code lives in workspace packages imported by the Worker.
+      - 'packages/**'
       - '.github/workflows/cloudflare-workers-deploy.yml'
 
   workflow_dispatch:

@@ -9,16 +9,13 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/packages/investing/src/stocks/unified-quote-service', () => ({
+vi.mock('investing-stocks', () => ({
   getQuote: vi.fn(),
-}))
-vi.mock('@/packages/investing/src/stocks/finnhub-wrapper', () => ({
   finnhub: { getPeers: vi.fn(), getQuote: vi.fn() },
 }))
 
 import { NextRequest } from 'next/server'
-import { getQuote } from '@/packages/investing/src/stocks/unified-quote-service'
-import { finnhub } from '@/packages/investing/src/stocks/finnhub-wrapper'
+import { getQuote, finnhub } from 'investing-stocks'
 import { routeContext } from '../../__tests__/helpers/fake-db'
 import { GET } from '../quote/[symbol]/route'
 

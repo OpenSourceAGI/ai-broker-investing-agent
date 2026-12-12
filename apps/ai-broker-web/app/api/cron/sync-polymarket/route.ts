@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { syncMarketsIncremental, syncLeadersAndCategories } from '@/packages/investing/src/prediction'
+import { syncMarketsIncremental, syncLeadersAndCategories } from 'investing-prediction'
 import { auth } from '@/lib/auth'
 import { isCronRequest } from '@/lib/auth/cron'
 import { headers } from 'next/headers'

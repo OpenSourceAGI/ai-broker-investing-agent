@@ -14,7 +14,7 @@ const fakeDb = vi.hoisted(() => ({
   conflictCalls: [] as unknown[],
 }))
 
-vi.mock('@/packages/investing/src/db', () => {
+vi.mock('investing-db', () => {
   const chain = (rows: () => unknown[]) => {
     const node: Record<string, unknown> = {}
     for (const m of ['from', 'where', 'limit', 'orderBy', 'values', 'set']) {
@@ -39,10 +39,15 @@ vi.mock('@/packages/investing/src/db', () => {
       update: () => chain(() => []),
       delete: () => chain(() => []),
     },
+    // Schema tables are accessed as `schema.stockQuoteCache` etc.; vitest
+    // rejects undefined named exports on a mocked module.
+    stockQuoteCache: { symbol: 'symbol' },
+    stockHistoricalQuotes: { symbol: 'symbol' },
+    stockFundamentals: { symbol: 'symbol' },
   }
 })
 
-import { QuoteCacheService, QUOTE_CACHE_TTL } from '@/packages/investing/src/stocks/quote-cache-service'
+import { QuoteCacheService, QUOTE_CACHE_TTL } from '@/packages/investing-stocks/src/quote-cache-service'
 
 const service = new QuoteCacheService()
 

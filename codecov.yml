@@ -32,13 +32,30 @@ component_management:
       paths:
         - apps/ai-broker-web/**
     - component_id: investing
-      name: packages/investing
+      name: packages/investing*
       paths:
         - packages/investing/**
+        - packages/investing-*/**
     - component_id: fin_data_api
       name: packages/fin-data-api
       paths:
         - packages/fin-data-api/**
+    - component_id: crypto_wallet
+      name: packages/crypto-wallet
+      paths:
+        - packages/crypto-wallet/**
+    - component_id: prediction_market
+      name: packages/prediction-market
+      paths:
+        - packages/prediction-market/**
+    - component_id: mcp_server
+      name: packages/mcp-server
+      paths:
+        - packages/mcp-server/**
+    - component_id: native_wrapper
+      name: apps/ai-broker-native-wrapper
+      paths:
+        - apps/ai-broker-native-wrapper/**
     - component_id: api_client
       name: packages/ai-broker-api-client
       paths:

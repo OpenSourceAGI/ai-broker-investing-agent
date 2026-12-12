@@ -14,7 +14,7 @@ import {
   getQuote,
   getQuotes,
   unifiedQuoteService,
-} from "../src/stocks/unified-quote-service";
+} from 'investing-stocks';
 
 // Colors for console output
 const colors = {

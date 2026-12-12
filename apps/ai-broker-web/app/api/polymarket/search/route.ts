@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { searchPublic } from '@/packages/investing/src/prediction'
+import { searchPublic } from 'investing-prediction'
 
 export async function GET(request: NextRequest) {
   try {

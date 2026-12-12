@@ -13,7 +13,7 @@
 
 Four facts constrain the choice:
 
-- **The repo forbids importing or editing the vendored code.** `.claude/CLAUDE.md` rule 5 says the folder is prior art: "do not edit it, import from it, or fix its lint". Turbo never builds it.
+- **The repo forbids importing or editing the vendored code.** `AGENTS.md` rule 5 says the folder is prior art: "do not edit it, import from it, or fix its lint". Turbo never builds it.
 - **The package has to run everywhere.** `packages/investing` runs on Cloudflare Workers as well as in Node and Bun scripts. Workers cannot start subprocesses or run Python or Rust.
 - **Running the bots unchanged has a high cost.** Most bots expect live venue credentials, wallets, Redis, or paid APIs to start at all. That would make a credential-free demo and deterministic tests impossible.
 - **There is a precedent.** PR #199 already ported the PyKalshi momentum strategy this way, and the maintainer merged it.

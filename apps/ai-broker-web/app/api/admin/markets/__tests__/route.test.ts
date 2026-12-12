@@ -20,8 +20,8 @@ vi.mock('@/lib/admin/listings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/listings')>()),
   ...listings,
 }))
-vi.mock('@/packages/investing/src/prediction', async () => {
-  const { clampRefillSize } = await import('@/packages/investing/src/prediction/sync/refill-limits')
+vi.mock('investing-prediction', async () => {
+  const { clampRefillSize } = await import('investing-prediction/sync/refill-limits')
   return { refillMarkets, clampRefillSize }
 })
 

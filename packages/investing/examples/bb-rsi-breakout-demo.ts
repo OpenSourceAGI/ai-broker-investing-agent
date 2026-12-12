@@ -9,7 +9,7 @@
  *   bun examples/bb-rsi-breakout-demo.ts
  */
 
-import { evaluateBbRsiBreakout, type BbRsiBreakoutBar } from "../src/stocks/index.js";
+import { evaluateBbRsiBreakout, type BbRsiBreakoutBar } from 'investing-stocks';
 
 // Decline into an oversold break below the lower band (long entry at bar 4),
 // then a rebound whose high reaches the +3% take-profit (exit at bar 7).

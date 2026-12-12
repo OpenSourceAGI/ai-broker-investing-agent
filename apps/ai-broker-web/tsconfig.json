@@ -23,7 +23,7 @@
         "./*"
       ],
       "investing/stocks": [
-        "../../packages/investing/src/stocks/stock-names-client.ts"
+        "../../packages/investing-stocks/src/stock-names-client.ts"
       ],
       "investing": [
         "../../packages/investing/src/index.ts"
@@ -31,8 +31,128 @@
       "investing/*": [
         "../../packages/investing/src/*"
       ],
+      "crypto-wallet/components": [
+        "../../packages/crypto-wallet/src/components/index.ts"
+      ],
+      "crypto-wallet/privy": [
+        "../../packages/crypto-wallet/src/privy/index.ts"
+      ],
+      "crypto-wallet/send": [
+        "../../packages/crypto-wallet/src/send.ts"
+      ],
+      "crypto-wallet/wallet": [
+        "../../packages/crypto-wallet/src/wallet.ts"
+      ],
+      "crypto-wallet": [
+        "../../packages/crypto-wallet/src/index.ts"
+      ],
+      "prediction-market/components": [
+        "../../packages/prediction-market/src/components/index.ts"
+      ],
+      "prediction-market/orders": [
+        "../../packages/prediction-market/src/orders/index.ts"
+      ],
+      "prediction-market": [
+        "../../packages/prediction-market/src/index.ts"
+      ],
       "fumadocs-mdx:collections/server": [
         "./.source/server.ts"
+      ],
+      "investing-core": [
+        "../../packages/investing-core/src/index.ts"
+      ],
+      "investing-core/*": [
+        "../../packages/investing-core/src/*"
+      ],
+      "investing-db": [
+        "../../packages/investing-db/src/index.ts"
+      ],
+      "investing-db/*": [
+        "../../packages/investing-db/src/*"
+      ],
+      "investing-alpaca": [
+        "../../packages/investing-alpaca/src/index.ts"
+      ],
+      "investing-alpaca/*": [
+        "../../packages/investing-alpaca/src/*"
+      ],
+      "investing-stocks": [
+        "../../packages/investing-stocks/src/index.ts"
+      ],
+      "investing-stocks/*": [
+        "../../packages/investing-stocks/src/*"
+      ],
+      "investing-prediction": [
+        "../../packages/investing-prediction/src/index.ts"
+      ],
+      "investing-prediction/*": [
+        "../../packages/investing-prediction/src/*"
+      ],
+      "investing-prediction-markets": [
+        "../../packages/investing-prediction-markets/src/index.ts"
+      ],
+      "investing-prediction-markets/*": [
+        "../../packages/investing-prediction-markets/src/*"
+      ],
+      "investing-strategy-signals": [
+        "../../packages/investing-strategy-signals/src/index.ts"
+      ],
+      "investing-strategy-signals/*": [
+        "../../packages/investing-strategy-signals/src/*"
+      ],
+      "investing-trading-agents": [
+        "../../packages/investing-trading-agents/src/index.ts"
+      ],
+      "investing-trading-agents/*": [
+        "../../packages/investing-trading-agents/src/*"
+      ],
+      "investing-leaders": [
+        "../../packages/investing-leaders/src/index.ts"
+      ],
+      "investing-leaders/*": [
+        "../../packages/investing-leaders/src/*"
+      ],
+      "investing-live-data": [
+        "../../packages/investing-live-data/src/index.ts"
+      ],
+      "investing-live-data/*": [
+        "../../packages/investing-live-data/src/*"
+      ],
+      "investing-correlate": [
+        "../../packages/investing-correlate/src/index.ts"
+      ],
+      "investing-correlate/*": [
+        "../../packages/investing-correlate/src/*"
+      ],
+      "investing-backtest": [
+        "../../packages/investing-backtest/src/index.ts"
+      ],
+      "investing-backtest/*": [
+        "../../packages/investing-backtest/src/*"
+      ],
+      "investing-debate": [
+        "../../packages/investing-debate/src/index.ts"
+      ],
+      "investing-debate/*": [
+        "../../packages/investing-debate/src/*"
+      ],
+      "investing-research": [
+        "../../packages/investing-research/src/index.ts"
+      ],
+      "investing-research/*": [
+        "../../packages/investing-research/src/*"
+      ],
+      "investing-algo": [
+        "../../packages/investing-algo/src/index.ts"
+      ],
+      "investing-algo/*": [
+        "../../packages/investing-algo/src/*"
+      ],
+      "investing-stocks/stock-names-data/*": [
+        "../../packages/investing-stocks/src/stock-names-data/*"
+      ],
+      "investing-algo/algo-stategies/*": [
+        "../../packages/investing-algo/src/algo-stategies/*"
       ]
     }
   },

@@ -1,6 +1,6 @@
 // Trending Stocks API Route
 import { NextRequest, NextResponse } from 'next/server';
-import { createYahooFinance } from '@/packages/investing/src/stocks/yahoo-finance-wrapper';
+import { createYahooFinance } from 'investing-stocks';
 import { getAdminDB } from '@/lib/admin/db';
 import { filterHiddenQuotes, getHiddenStockSymbolsSafe } from '@/lib/admin/listings';
 

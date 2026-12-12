@@ -1,10 +1,10 @@
 // Stock Quote API Route - Using Unified Quote Service
 import { NextRequest, NextResponse } from "next/server";
-import { getQuote } from "@/packages/investing/src/stocks/unified-quote-service";
+import { getQuote } from "investing-stocks";
 import { validateSymbol } from "@/lib/stocks/symbol";
-import { finnhub } from "@/packages/investing/src/stocks/finnhub-wrapper";
-import stockNamesData from "@/packages/investing/src/stock-names-data/stock-names.json";
-import sectorsIndustriesData from "@/packages/investing/src/stock-names-data/sectors-industries.json";
+import { finnhub } from "investing-stocks";
+import stockNamesData from "investing-stocks/stock-names-data/stock-names.json";
+import sectorsIndustriesData from "investing-stocks/stock-names-data/sectors-industries.json";
 
 // Type definitions for the data structure
 type StockNameEntry = [string, string, number, number, number]; // [symbol, name, industryId, marketCap, unknown]

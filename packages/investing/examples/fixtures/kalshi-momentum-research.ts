@@ -1,11 +1,11 @@
-import { TradingAgentsGraph } from "../../src/trading-agents/graph/trading-graph.js";
-import { UnifiedLLMClient, type LLMResponse } from "../../src/trading-agents/utils/llm-client.js";
-import type { Message, TradingConfig } from "../../src/trading-agents/types/index.js";
+import { TradingAgentsGraph } from 'investing-trading-agents';
+import { UnifiedLLMClient, type LLMResponse } from 'investing-trading-agents';
+import type { Message, TradingConfig } from 'investing-trading-agents';
 import {
-  reviewPredictionMarketIntent,
   runKalshiMomentumPaperAgentWithResearch,
   type KalshiMomentumAgentRequest,
-} from "../../src/prediction-markets/index.js";
+} from 'investing-prediction-markets';
+import { reviewPredictionMarketIntent } from 'investing-trading-agents/prediction-market-adapters';
 
 export const fixtureConfig: TradingConfig = {
   llmProvider: "fixture",

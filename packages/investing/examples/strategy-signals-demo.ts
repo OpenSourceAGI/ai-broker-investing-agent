@@ -1,4 +1,4 @@
-import { formatDemoSummary, runAllStrategiesDemo } from "../src/strategy-signals/demo";
+import { formatDemoSummary, runAllStrategiesDemo } from "investing-trading-agents/strategy-signals-demo";
 
 const result = await runAllStrategiesDemo();
 console.log(formatDemoSummary(result));
