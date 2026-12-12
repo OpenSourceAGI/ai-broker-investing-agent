@@ -5,13 +5,16 @@ desktop (Windows/macOS/Linux) and mobile (Android/iOS) app. Package name
 `@ai-broker/native-wrapper`. Copied from `debate/debate-ai.com`'s
 `apps/debate-native-wrapper`; build instructions are in its `README.md`.
 
-## It is not a workspace
+## Workspace membership
 
-The root `workspaces` are `["apps/ai-broker-web", "packages/*"]`, so this app
-sits outside them: a root `bun install` does not install it, turbo never builds
-or tests it. Install it with `bun install` inside the folder.
+The root `workspaces` are `["apps/*", "packages/*"]`, so this app is a normal
+Bun workspace: a root `bun install` installs it, and turbo runs its Vitest
+`test` / `test:coverage` with the rest of the monorepo. Coverage merges into
+the root `coverage/lcov.info` and shows up under the Codecov
+`apps-ai-broker-native-wrapper` flag / `native_wrapper` component.
 
-Its own CI is `.github/workflows/native-wrapper-ci.yml` (profile drift check,
+Rust correctness still has its own workflows:
+`.github/workflows/native-wrapper-ci.yml` (profile drift check,
 `cargo clippy -D warnings`, `cargo test`) and `native-wrapper-release.yml`
 (installers on a `native-wrapper-v*` tag).
 

@@ -3,13 +3,15 @@
 ## Workspaces
 
 ```json
-"workspaces": ["apps/ai-broker-web", "packages/*"]
+"workspaces": ["apps/*", "packages/*"]
 ```
 
-Note what is *not* in that list: `third-party-trading-bots/`, `devdocs/`, and
-`apps/ai-broker-native-wrapper` (the Tauri desktop/mobile shell, which has its
-own install, Rust build and CI; see its note under `docs/agents/apps/`).
-Turbo only fans out into apps and packages.
+Every app under `apps/` (today `ai-broker-web` and `ai-broker-native-wrapper`)
+and every package under `packages/` is a workspace. Turbo fans out into both.
+Note what is *not* in that list: `third-party-trading-bots/` and `devdocs/`.
+The native wrapper still has its own Rust CI
+(`.github/workflows/native-wrapper-ci.yml`); its Vitest suite runs with the
+root `test` / `test:coverage` graph like any other app.
 
 ## Bun, and no lockfile
 
@@ -57,14 +59,16 @@ graph.
 ## The test-runner split
 
 Almost everything is **Vitest**. `packages/fin-data-api` is **Jest** — the one
-exception, inherited from its OpenBB port. `packages/mcp-server` has no test
-script at all (it is generated).
+exception, inherited from its OpenBB port.
 
 | Workspace | Runner |
 | --- | --- |
 | `apps/ai-broker-web` | Vitest |
+| `apps/ai-broker-native-wrapper` | Vitest (JS scripts; Rust stays in native-wrapper CI) |
 | `packages/investing` + `investing-*` | Vitest (plus `test:debate` on trading-agents) |
 | `packages/prediction-market` | Vitest |
+| `packages/crypto-wallet` | Vitest |
+| `packages/mcp-server` | Vitest |
 | `packages/ai-broker-api-client` | Vitest |
 | `packages/fin-data-api` | **Jest** |
 
@@ -77,9 +81,11 @@ cd packages/investing && bun run test
 
 ## Coverage
 
-`bun run test:coverage` runs every workspace's suite with coverage on, then
+`bun run test:coverage` runs every workspace's suite with coverage on (every
+`apps/*` app and every `packages/*` package that defines `test:coverage`), then
 `.github/scripts/merge-coverage.mjs` merges the per-workspace LCOV reports into a single
 `coverage/lcov.info` with repo-root-relative paths. CI uploads exactly that one
-file to Codecov. Thresholds and the per-workspace component breakdown live in
-[`codecov.yml`](../../../codecov.yml); project and patch checks are **informational**,
-so a coverage dip never blocks a merge on its own.
+file to Codecov with per-workspace **flags**; path-based **components** and
+flags for apps and packages live in [`codecov.yml`](../../../codecov.yml).
+Project and patch checks are **informational**, so a coverage dip never blocks
+a merge on its own.
