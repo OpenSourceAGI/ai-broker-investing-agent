@@ -1,0 +1,363 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Manual trigger. On 2026-08-06 twelve commits landed on main without a
+  # single push-event run being created, and there was then no way to get a
+  # verdict on main short of pushing an empty commit.
+  workflow_dispatch:
+
+# `npm ci` runs a security audit after installing and blocks on the response.
+# npmjs.com's advisory endpoint is currently answering 503 (it prints "This
+# endpoint is being retired"), so npm retries it: on 2026-09-04 that turned a
+# 4s install into a 6m one and timed the CI job out mid-install. Measured on one
+# machine, one lock file, one warm cache:
+#
+#   npm ci                                    61s
+#   npm ci --no-audit --no-fund                4s
+#   NPM_CONFIG_AUDIT=false NPM_CONFIG_FUND=false npm ci    4s
+#
+# Nothing is lost. `npm ci` exits 0 whatever the audit says (verified directly),
+# the endpoint returns no advisories at all right now, and Dependabot already
+# watches this same tree — it is what reported the 7 open npm alerts. This is CI
+# only; a developer's `npm ci` still audits when the endpoint recovers.
+env:
+  NPM_CONFIG_AUDIT: "false"
+  NPM_CONFIG_FUND: "false"
+
+jobs:
+  change-scope:
+    name: Detect CI scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      scope: ${{ steps.changes.outputs.scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Classify the checked-out diff
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # For pull requests, HEAD is GitHub's test merge commit. For pushes,
+          # before may be outside the shallow clone when several commits land.
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" =~ [1-9a-f] ]] &&
+              ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA" ||
+              echo "Base unavailable. Running full CI."
+          fi
+          scope=$(python3 tools/ci_readme.py scope "$BASE_SHA")
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "CI scope: $scope"
+
+  hash-lock:
+    name: Hash lock / ${{ matrix.name }}
+    needs: change-scope
+    # Expand the matrix even for README changes so its required check names exist.
+    runs-on: ${{ needs.change-scope.outputs.scope == 'readme' && 'ubuntu-latest' || matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            runner: ubuntu-24.04
+            architecture: x64
+          - name: macOS ARM64
+            runner: macos-15
+            architecture: arm64
+          - name: Windows x64
+            runner: windows-2025
+            architecture: x64
+
+    steps:
+      - name: Report README-only scope
+        if: needs.change-scope.outputs.scope == 'readme'
+        run: echo "README-only diff. Dependency lock checks are skipped."
+
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: needs.change-scope.outputs.scope == 'full'
+
+      # actions/setup-python v7.1.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: needs.change-scope.outputs.scope == 'full'
+        with:
+          python-version: "3.11"
+          architecture: ${{ matrix.architecture }}
+          cache: pip
+
+      - name: Verify hash-locked dependencies
+        if: needs.change-scope.outputs.scope == 'full'
+        # Both locks, separately: each must be internally complete on its own,
+        # because the Docker build installs them as two independent
+        # --require-hashes passes. A native matrix is required because package
+        # markers are evaluated for the host running pip.
+        run: |
+          python -m pip install --dry-run --ignore-installed --require-hashes -r requirements-lock.txt
+          python -m pip install --dry-run --ignore-installed --require-hashes -r requirements-channels-lock.txt
+
+  test:
+    name: test / Python ${{ matrix.python-version }}
+    needs: change-scope
+    runs-on: ubuntu-latest
+    # The suite runs under pytest-xdist without coverage. Serial runs with
+    # coverage took 17-18 min on 3.14 and 28+ min on 3.11, hitting the
+    # 20/30-minute limits. The same suite takes about 3 min on 4 local workers.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The floor and the ceiling of `requires-python` in pyproject.toml.
+        # The ceiling leg exists because the <3.14 cap came off in 0bb1d870:
+        # supporting a version nothing exercises is how the cap got stale in
+        # the first place. Raise the upper leg whenever the floor or a new
+        # CPython release moves.
+        python-version: ["3.11", "3.14"]
+
+    steps:
+      - name: Report README-only scope
+        if: needs.change-scope.outputs.scope == 'readme'
+        run: echo "README-only diff. Python tests are skipped."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.change-scope.outputs.scope == 'full'
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.change-scope.outputs.scope == 'full'
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        if: needs.change-scope.outputs.scope == 'full'
+        # `openbb` is included so agent/tests/test_openbb_bridge actually runs:
+        # those tests importorskip on openbb_ai, so without the extra the whole
+        # OpenBB Workspace bridge would report green while never being exercised.
+        # `stats` is included for the same reason: the quantlib econometrics
+        # tests skip without statsmodels/arch, and skipped is not tested.
+        # BaoStock-backed history contract tests exercise the real SDK with
+        # controlled replies, so install the existing optional source extra.
+        run: pip install -e ".[dev,openbb,stats,anthropic,matrix,ashare]"
+
+      - name: Verify optional extras under test are importable
+        if: needs.change-scope.outputs.scope == 'full'
+        # Fails loudly if an extra stops resolving, instead of letting its
+        # suite silently degrade to skips.
+        run: |
+          python -c "import nio; from src.channels.matrix import MatrixChannel"
+          python -c "import openbb_ai, importlib.metadata as m; print('openbb-ai', m.version('openbb-ai'))"
+          python -c "import statsmodels; print('statsmodels', statsmodels.__version__)"
+          python -c "import arch; print('arch', arch.__version__)"
+          python -c "import baostock; print('baostock imported')"
+          python -c "import langchain_anthropic; print('langchain-anthropic', langchain_anthropic.__version__)"
+
+      - name: Repository safety gates
+        if: needs.change-scope.outputs.scope == 'full'
+        run: bash tools/ci_grep_gates.sh
+
+      - name: Test repository safety gates
+        if: needs.change-scope.outputs.scope == 'full'
+        run: pytest tools/test_ci_env_var_gate.py tools/test_ci_private_files_gate.py tools/test_ci_readme.py -q
+
+      - name: Syntax check
+        if: needs.change-scope.outputs.scope == 'full'
+        run: |
+          cd agent
+          python -m compileall -q cli
+          python -m py_compile api_server.py
+          python -m py_compile mcp_server.py
+          python -m py_compile src/agent/runtime.py src/kernel/loop.py
+          python -m py_compile src/tools/__init__.py
+          python -m py_compile backtest/runner.py
+
+      - name: Run tests
+        if: needs.change-scope.outputs.scope == 'full'
+        # test_e2e_harness_v2.py is gated by VIBE_TRADING_RUN_LIVE_E2E
+        # (real-LLM only); list --ignore here so CI's intent is explicit and
+        # the suite never silently switches state on env presence.
+        # Coverage is not collected: nothing consumed it (fail_under = 0, no
+        # upload), and on 3.11 its tracer was most of the job's runtime.
+        run: pytest -n auto --reruns 2 --reruns-delay 1 --ignore=agent/tests/e2e_backtest --ignore=agent/tests/test_e2e_harness_v2.py --tb=short -q
+
+  frontend:
+    name: frontend
+    needs: change-scope
+    # Keep this required check running on both routes and fail if scope detection failed.
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Split out of `test` on 2026-09-04. It used to be the tail of BOTH Python
+    # matrix legs, which ran the identical npm ci + tsc + vite + vitest twice
+    # per push for a tree that has no Python in it. That duplication was free
+    # until the Python 3.11 leg grew to 539s of its 600s budget: on 8555a05a an
+    # npm registry slowdown pushed `npm ci` from its usual ~20s to over 130s and
+    # the leg hit `timeout-minutes` mid-install, reporting as `cancelled` with a
+    # green backend. Nothing here is tested less than before — the same three
+    # commands run on the same tree — but the frontend now owns its own budget
+    # and the Python legs get ~65s of headroom back.
+    steps:
+      - name: Require a valid CI scope
+        env:
+          SCOPE_RESULT: ${{ needs.change-scope.result }}
+          SCOPE: ${{ needs.change-scope.outputs.scope }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          case "$SCOPE" in
+            readme|full) ;;
+            *) echo "CI scope could not be determined."; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.change-scope.outputs.scope == 'readme'
+        with:
+          python-version: "3.11"
+
+      - name: Check README and referenced media
+        if: needs.change-scope.outputs.scope == 'readme'
+        run: |
+          python -m pip install --no-deps markdown-it-py==4.2.0 mdurl==0.1.2
+          python tools/ci_readme.py check
+          bash tools/ci_grep_gates.sh
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: needs.change-scope.outputs.scope == 'full'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend build
+        if: needs.change-scope.outputs.scope == 'full'
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Frontend tests
+        if: needs.change-scope.outputs.scope == 'full'
+        run: |
+          cd frontend
+          npx vitest run --reporter=verbose
+
+  windows-background:
+    name: ${{ matrix.name }} / Python 3.14 background lifecycle
+    needs: change-scope
+    runs-on: ${{ needs.change-scope.outputs.scope == 'readme' && 'ubuntu-latest' || matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows 11 ARM64
+            runner: windows-11-arm
+            architecture: arm64
+          - name: Windows Server 2025 x64
+            runner: windows-2025
+            architecture: x64
+
+    steps:
+      - name: Report README-only scope
+        if: needs.change-scope.outputs.scope == 'readme'
+        run: echo "README-only diff. Windows background regressions are skipped."
+
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: needs.change-scope.outputs.scope == 'full'
+
+      # actions/setup-python v7.1.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: needs.change-scope.outputs.scope == 'full'
+        with:
+          python-version: "3.14"
+          architecture: ${{ matrix.architecture }}
+          cache: pip
+
+      - name: Install focused test dependencies
+        if: needs.change-scope.outputs.scope == 'full'
+        # The private paper-strategy worker imports the actual daily engine.
+        # Exercise its blocked-stdio regression on native x64 and ARM64 too.
+        run: python -m pip install pytest pydantic pyyaml python-dotenv numpy pandas defusedxml requests
+
+      - name: Run Windows background safety regressions
+        if: needs.change-scope.outputs.scope == 'full'
+        env:
+          PYTHONPATH: agent
+        run: >-
+          python -m pytest
+          agent/tests/test_background_tools.py
+          agent/tests/test_bash_tool.py
+          agent/tests/test_paper_trade_process_transport.py
+          -q
+
+
+      - name: Run scoped cancellation and restart recovery on native Windows
+        if: needs.change-scope.outputs.scope == 'full'
+        env:
+          PYTHONPATH: agent
+        run: >-
+          python -m pytest
+          agent/tests/test_background_host_lifecycle.py::test_cancel_all_reaps_only_its_owner
+          agent/tests/test_background_host_lifecycle.py::test_shutdown_closes_all_handles_and_reaps
+          agent/tests/test_background_host_lifecycle.py::test_cancellation_during_spawn_is_reaped
+          agent/tests/test_background_host_lifecycle.py::test_cancel_before_spawn_never_starts_command
+          agent/tests/test_background_host_lifecycle.py::test_completion_callback_keeps_originating_attempt
+          agent/tests/test_background_store_recovery.py::TestRecoveryIsConservative
+          agent/tests/test_background_store_recovery.py::test_cancel_intent_is_persisted_before_reaping
+          agent/tests/test_process_liveness.py::test_running_and_exited_processes_are_told_apart
+          -q
+
+  desktop-electron-windows:
+    name: Windows desktop source lifecycle
+    needs: change-scope
+    if: needs.change-scope.outputs.scope != 'readme'
+    runs-on: windows-2025
+    timeout-minutes: 30
+
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      # actions/setup-python v7.1.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+          architecture: x64
+          cache: pip
+
+      # actions/setup-node v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/electron/package-lock.json
+
+      - name: Install Vibe-Trading source backend
+        run: python -m pip install -e .
+
+      - name: Install desktop dependencies
+        working-directory: desktop/electron
+        run: npm ci
+
+      - name: Prepare verified Electron runtime
+        working-directory: desktop/electron
+        run: npm run prepare:electron
+
+      - name: Build desktop shell
+        working-directory: desktop/electron
+        run: npm run build
+
+      - name: Run desktop lifecycle and parent-death smoke tests
+        working-directory: desktop/electron
+        run: npm run smoke:lifecycle

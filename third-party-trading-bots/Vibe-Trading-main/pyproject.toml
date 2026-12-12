@@ -1,0 +1,347 @@
+[project]
+name = "vibe-trading-ai"
+version = "0.1.20"
+description = "Natural-language finance research AI agent with backtesting"
+requires-python = ">=3.11"
+license = "MIT"
+readme = "README.md"
+authors = [
+    {name = "HKUDS", email = "hkuds@connect.hku.hk"},
+]
+keywords = ["finance", "trading", "backtesting", "agent", "swarm", "quantitative"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+dependencies = [
+    "rich>=13.0.0",
+    "pyyaml>=6.0.0",
+    "langchain-core>=1.0.0,<2",
+    "langchain-openai>=1.0.0,<2",
+    "python-dotenv>=1.0.0",
+    "httpx>=0.28.0",
+    "h2>=4.4.1",
+    "defusedxml>=0.7.1",
+    "oauth-cli-kit>=0.1.3",
+    "pandas>=2.0.0,<3.0.0",
+    "openpyxl>=3.1.0",
+    "python-docx>=1.1.0",
+    "python-pptx>=0.6.23",
+    "pypdfium2>=4.0.0",
+    "pypdf>=6.21.2",
+    "Pillow>=13.0.0",
+    "numpy>=1.24.0",
+    "exchange-calendars>=4.13.2,<5",
+    "scipy>=1.10.0",
+    "bottleneck>=1.3.7",
+    "duckdb>=1.2.0",
+    "scikit-learn>=1.3.0",
+    "joblib>=1.3.0",
+    "tushare>=1.2.89",
+    "requests>=2.31.0",
+    "yfinance>=0.2.30",
+    "akshare>=1.12.0",
+    "ccxt>=4.5.71",
+    "aiohttp>=3.14.4",
+    "cryptography>=50.0.0",
+    # Security floors for the MCP/auth and HTTP dependency closures. Keep
+    # these in agent/requirements.txt too so all install paths reject old pins.
+    "authlib>=1.9.1",
+    "brotli>=1.2.1; platform_python_implementation == 'CPython'",
+    "brotlicffi>=1.2.1.0; platform_python_implementation != 'CPython'",
+    "certifi>=2026.10.18",
+    "dnspython>=2.9.2",
+    "joserfc>=1.7.6",
+    "urllib3>=2.8.0",
+    # FastAPI 0.165.1 calls get_logger with positional arguments removed in 1.46.
+    "opentelemetry-api>=1.45.2,<1.46",
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "websockets>=12.0",
+    "pydantic>=2.0.0",
+    "python-multipart>=0.0.18",
+    "sse-starlette>=1.6.0",
+    # 4.0.0 changed MCPError's constructor (message is now separate) and the
+    # session snapshot shape; tests construct it the 2.x way. Cap until the
+    # adaptation lands.
+    "fastmcp>=3.4.10,<4.0.0",
+    # 1.30.0 reclaims Streamable HTTP sessions (idle timeout 1800 s, at most
+    # 10,000 sessions, ended sessions dropped), which `--transport http` needs:
+    # CVE-2026-59951 / GHSA-84m7-p3x7-pcfv. It also enforces RFC 8414 section
+    # 3.3 (metadata `issuer` must equal the advertised authorization server),
+    # which is why 0.1.15-0.1.17 capped it below 1.30: IBKR advertised
+    # https://api.ibkr.com/oauth2 with `"issuer": "https://api.ibkr.com"`.
+    # Verified live 2026-10-21: IBKR's protected-resource metadata now names
+    # https://api.ibkr.com, matching the issuer at all three well-known paths,
+    # and Robinhood's issuer equals its advertised server. Pulled in
+    # transitively through fastmcp, which allows mcp<2.0.
+    "mcp>=1.30.0",
+    "ddgs>=6.0.0",
+    "jinja2>=3.1.0",
+    "matplotlib>=3.7.0",
+    "mistune>=3.0.0",
+    "nh3>=0.2.18",
+    "weasyprint>=60.0",
+    # weasyprint needs system pango/cairo libraries pip cannot install; where
+    # they are missing the shadow report degraded to HTML-only. reportlab
+    # ships binary wheels everywhere and backs the pure-Python PDF fallback
+    # (shadow_account/pdf_fallback.py) so the PDF renders on any host.
+    "reportlab>=4.0",
+    "arabic-reshaper>=3.0.1",
+    "python-bidi>=0.6.11",
+    "prompt_toolkit>=3.0.0",
+]
+
+[project.urls]
+Homepage = "https://vibetrading.wiki/"
+Documentation = "https://vibetrading.wiki/docs/"
+Repository = "https://github.com/HKUDS/Vibe-Trading"
+Issues = "https://github.com/HKUDS/Vibe-Trading/issues"
+
+[project.scripts]
+vibe-trading = "cli:main"
+vibe-trading-mcp = "mcp_server:main"
+
+[tool.setuptools]
+package-dir = {"" = "agent"}
+py-modules = ["api_server", "mcp_server"]
+
+[tool.setuptools.packages.find]
+where = ["agent"]
+include = ["src*", "backtest*", "cli*", "evals*", "vibe_trading*"]
+
+[tool.setuptools.package-data]
+"vibe_trading" = ["py.typed"]
+"src" = [
+    "skills/**/*.md",
+    "skills/**/*.yaml",
+    "skills/**/*.json",
+    "skills/**/*.py",
+    "providers/*.json",
+    "product/*.json",
+    "tools/paper_trade/*.json",
+    "data_gateway/*.json",
+    "tools/paper_trade/*.md",
+    "scheduled_research/playbooks/*.md",
+    "swarm/presets/*.yaml",
+    "shadow_account/templates/*.j2",
+    "shadow_account/templates/*.html",
+    "shadow_account/templates/*.css",
+    "shadow_account/assets/*.ttf",
+    "shadow_account/assets/*.txt",
+    "shadow_account/assets/*.md",
+]
+"evals.harness" = ["README.md", "cases/**/*.json"]
+"backtest" = ["*.py", "loaders/*.json"]
+"src.factors" = ["*.json", "zoo/**/*.yaml", "zoo/**/*.md", "zoo/**/NOTICE"]
+
+[project.optional-dependencies]
+ibkr = [
+    "ib_async>=2.0",
+]
+longbridge = [
+    "longbridge>=0.2.5",
+]
+mt5 = [
+    # Official Windows-only bridge to a locally running MetaTrader 5 terminal
+    # (broker connector + mt5 data loader). Lazy-imported; on other platforms
+    # the marker makes this a no-op and everything degrades gracefully.
+    "MetaTrader5>=5.0.45; sys_platform == 'win32'",
+]
+zerodha = [
+    # Zerodha Kite Connect (India NSE/BSE) broker connector + india_broker
+    # loader backend. Lazy-imported with a named error; zerodha_available()
+    # stays False (loader falls through to Shoonya/Dhan) until installed.
+    "kiteconnect>=4.0.0",
+]
+upbit = [
+    # Upbit (Korea, KRW crypto) broker connector JWT signing. Lazy-imported
+    # with a named error naming this extra; upbit_jwt_available() stays False
+    # until installed.
+    "PyJWT>=2.8.0",
+]
+deepseek = [
+    "langchain-deepseek>=1.0.0,<2",
+]
+copilot = [
+    # Official GitHub Copilot SDK (provider="copilot"). Optional: every import
+    # of it in copilot_auth.py is already lazy and raises an actionable install
+    # hint when absent, so the base install stays lean — and the Windows desktop
+    # build's embedded runtime does not have to carry it.
+    "github-copilot-sdk>=1.0.8,<2",
+]
+anthropic = [
+    # Native Anthropic Messages API adapter (provider="anthropic"). Optional:
+    # _build_anthropic lazy-imports it and raises an actionable install hint
+    # when absent, so the base install stays lean for users who don't use it.
+    "langchain-anthropic>=1.3.0,<2",
+]
+openbb = [
+    # OpenBB Workspace custom-agent bridge (src/openbb_bridge): protocol models
+    # + SSE helpers. api_server.py registers /agents.json and /v1/query only
+    # when this import succeeds, so a base install stays unaffected.
+    "openbb-ai>=2.0.0,<3",
+]
+krx = [
+    # Free, no-auth Korea (KRX: KOSPI/KOSDAQ) EOD OHLCV. Without this extra
+    # the kr_equity chain falls back to yahoo/yfinance (.KS/.KQ suffixes).
+    "pykrx>=1.0.45",
+]
+stats = [
+    # Econometrics behind src/quantlib/timeseries: stationarity (ADF),
+    # cointegration, Granger causality, Ljung-Box, VIF and GARCH. Those
+    # functions lazy-import and raise an actionable ImportError naming this
+    # extra, so the base install stays lean and nothing silently degrades.
+    "statsmodels>=0.14",
+    "arch>=6.0",
+]
+ashare = [
+    # Free, no-auth A-share source over BaoStock's TCP protocol; bypasses the
+    # HTTP CDN IP blocks that affect eastmoney-backed sources. The Tencent
+    # A-share loader needs no extra dependency (stdlib HTTP only).
+    "baostock>=0.8.8",
+]
+harmonic = [
+    "pyharmonics>=1.5.0",
+]
+smc = [
+    # Smart Money Concepts (ICT) signal engine — used by exactly one skill
+    # example, src/skills/smc/example_signal_engine.py, whose SKILL.md already
+    # tells the reader to install it. It is an extra rather than a base
+    # dependency because it drags in numba -> llvmlite, and llvmlite ships no
+    # macOS x86_64 wheel from 0.46 on: as a base dependency it turned every
+    # Intel-Mac install into a source build that needs cmake (discussion #1035).
+    "smartmoneyconcepts>=0.0.27",
+]
+keyring = [
+    # OS credential vault (Keychain / Credential Manager / Secret Service) for
+    # user-installed local read-only connector plugins. CredentialStore imports
+    # it lazily and raises an actionable hint naming this extra, so a base
+    # install stays lean for users who configure no local connector.
+    "keyring>=25.0.0",
+]
+dingtalk = [
+    "dingtalk-stream>=0.24.0",
+]
+discord = [
+    "discord.py>=2.4.0",
+]
+feishu = [
+    "lark-oapi>=1.4.0",
+    "qrcode>=7.4.2",
+]
+matrix = [
+    "aiohttp>=3.14.3",
+    "matrix-nio[e2e]>=0.25.0",
+    "mistune>=3.0.0",
+    "nh3>=0.2.18",
+]
+mochat = [
+    "msgpack>=1.0.0",
+    "python-socketio[asyncio_client]>=5.11.0",
+]
+msteams = [
+    "cryptography>=50.0.0",
+    "PyJWT[crypto]>=2.8.0",
+]
+napcat = [
+    "aiohttp>=3.14.3",
+    "websockets>=12.0",
+]
+qq = [
+    "aiohttp>=3.14.3",
+    "qq-botpy>=1.2.0",
+]
+slack = [
+    "slack-sdk>=3.33.0",
+    "slackify-markdown>=0.2.4,<1",
+]
+telegram = [
+    "python-telegram-bot>=21.0",
+]
+wecom = [
+    "wecom-aibot-sdk>=1.0.0",
+]
+weixin = [
+    "qrcode>=7.4.2",
+]
+whatsapp = [
+    "neonize>=0.3.18.post0",
+]
+channels = [
+    "aiohttp>=3.14.3",
+    "cryptography>=50.0.0",
+    "dingtalk-stream>=0.24.0",
+    "discord.py>=2.4.0",
+    "lark-oapi>=1.4.0",
+    "matrix-nio[e2e]>=0.25.0",
+    "mistune>=3.0.0",
+    "msgpack>=1.0.0",
+    "neonize>=0.3.18.post0",
+    "nh3>=0.2.18",
+    "PyJWT[crypto]>=2.8.0",
+    "python-socketio[asyncio_client]>=5.11.0",
+    "python-telegram-bot>=21.0",
+    "qrcode>=7.4.2",
+    "qq-botpy>=1.2.0",
+    "slack-sdk>=3.33.0",
+    "slackify-markdown>=0.2.4,<1",
+    "websockets>=12.0",
+    "wecom-aibot-sdk>=1.0.0",
+]
+dev = [
+    "black>=24.0,<27",
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "pytest-socket>=0.7.0",
+    "pytest-xdist>=3.5",
+    "pytest-rerunfailures>=14",
+    "setuptools>=61",
+    "ruff>=0.9,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["agent/tests"]
+pythonpath = ["agent"]
+markers = [
+    "unit: Unit tests (fast, no network)",
+    "integration: Integration tests (may need network)",
+    "slow: Paper-trade performance-budget gates; run at the delivery gate",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+src = ["agent"]
+
+[tool.coverage.run]
+source = ["agent"]
+omit = [
+    "agent/tests/*",
+    "agent/tests/**/*",
+    "agent/**/__init__.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+fail_under = 0
+exclude_also = [
+    "if __name__ == .__main__.",
+    "raise NotImplementedError",
+    "\\.\\.\\.",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Alpha zoo files import the full src.factors.base surface verbatim
+# to match research-paper formulas. F401 (unused-import) is noise here;
+# F841 (unused-local-variable) stays active to catch real formula bugs.
+"agent/src/factors/zoo/**/*.py" = ["F401"]

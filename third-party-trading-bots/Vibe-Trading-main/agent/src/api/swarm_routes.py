@@ -1,0 +1,294 @@
+"""Swarm HTTP routes.
+
+Mounted by ``agent/api_server.py`` via ``register_swarm_routes(app, ...)``.
+"""
+
+from __future__ import annotations
+
+from src.config.accessor import get_env_config
+
+from src.product.tool_policy import ToolPolicy
+
+import json
+from typing import Any, Awaitable, Callable
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+
+# ---------------------------------------------------------------------------
+# Module-level state
+# ---------------------------------------------------------------------------
+
+_swarm_runtime = None
+
+
+def _get_swarm_runtime():
+    """Lazy-init SwarmRuntime singleton."""
+    global _swarm_runtime
+    if _swarm_runtime is not None:
+        return _swarm_runtime
+    from src.config import load_swarm_agent_config
+    from src.swarm.store import SwarmStore, swarm_runs_root
+    from src.swarm.runtime import SwarmRuntime
+
+    store = SwarmStore(base_dir=swarm_runs_root())
+    # Boot-time / operator-trusted: REST API callers cannot influence the
+    # config path. See docs/2026-05-25_swarm_mcp_tools_roadmap.md.
+    agent_config = load_swarm_agent_config()
+    _swarm_runtime = SwarmRuntime(policy=ToolPolicy.from_config(get_env_config()), store=store, agent_config=agent_config)
+    return _swarm_runtime
+
+
+# ---------------------------------------------------------------------------
+# Registration
+# ---------------------------------------------------------------------------
+
+AuthDep = Callable[..., Awaitable[Any] | Any]
+
+
+def register_swarm_routes(
+    app: FastAPI,
+    require_auth: AuthDep | None = None,
+    require_event_stream_auth: AuthDep | None = None,
+) -> None:
+    """Mount the swarm routes onto ``app``.
+
+    Resolves ``require_auth`` and ``require_event_stream_auth`` from the host
+    ``api_server`` module via ``sys.modules`` when not passed explicitly.
+    """
+    import sys as _sys
+
+    host = _sys.modules.get("api_server") or _sys.modules.get("agent.api_server")
+    if host is None:
+        raise RuntimeError(
+            "register_swarm_routes: api_server module not in sys.modules; "
+            "ensure api_server is imported before calling this function"
+        )
+
+    if require_auth is None:
+        require_auth = host.require_auth
+    if require_event_stream_auth is None:
+        require_event_stream_auth = host.require_event_stream_auth
+
+    def _host_validate_path_param(value: str, kind: str) -> None:
+        h = _sys.modules.get("api_server") or _sys.modules.get("agent.api_server")
+        h._validate_path_param(value, kind)
+
+    def _host_shell_tools_enabled_for_request(request: Request, policy: ToolPolicy) -> bool:
+        h = _sys.modules.get("api_server") or _sys.modules.get("agent.api_server")
+        return h._shell_tools_enabled_for_request(request, policy=policy)
+
+    # --- Routes ---
+
+    @app.get("/swarm/presets", dependencies=[Depends(require_auth)])
+    async def list_swarm_presets():
+        """List Swarm YAML presets.
+
+        Authenticated for the same reason as ``/skills``: the preset inventory
+        describes configured agent capabilities and should not be readable by a
+        peer that cannot start a swarm run.
+        """
+        from src.swarm.presets import list_presets
+
+        return list_presets()
+
+    @app.post("/swarm/runs", dependencies=[Depends(require_auth)])
+    async def create_swarm_run(payload: dict, http_request: Request):
+        """Start a swarm run: body must include preset_name and user_vars."""
+        runtime = _get_swarm_runtime()
+        preset_name = payload.get("preset_name", "")
+        user_vars = payload.get("user_vars", {})
+        try:
+            run = runtime.start_run(
+                preset_name,
+                user_vars,
+                include_shell_tools=_host_shell_tools_enabled_for_request(http_request, runtime.policy),
+            )
+            return {"id": run.id, "status": run.status.value, "preset_name": run.preset_name}
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    @app.get("/swarm/runs", dependencies=[Depends(require_auth)])
+    async def list_swarm_runs(limit: int = Query(20, ge=1, le=100)):
+        """List swarm runs (newest first), reconciled."""
+        runtime = _get_swarm_runtime()
+        runs = runtime._store.list_runs(limit=limit)
+        items = []
+        for r in runs:
+            # Reconcile each row: a zombie running run will be auto-finalized so
+            # the dashboard never shows a "running" stuck row.
+            reconciled = runtime._store.reconcile_run(r, write=True)
+            items.append(
+                {
+                    "id": reconciled.id,
+                    "preset_name": reconciled.preset_name,
+                    "status": reconciled.status.value,
+                    "is_stale": runtime._store.is_run_stale(reconciled),
+                    "created_at": reconciled.created_at,
+                    "completed_at": reconciled.completed_at,
+                    "task_count": len(reconciled.tasks),
+                    "completed_count": sum(
+                        1 for t in reconciled.tasks if t.status.value == "completed"
+                    ),
+                }
+            )
+        return items
+
+    @app.get("/swarm/runs/{run_id}", dependencies=[Depends(require_auth)])
+    async def get_swarm_run(run_id: str):
+        """Swarm run detail including task statuses (reconciled)."""
+        _host_validate_path_param(run_id, "run_id")
+        runtime = _get_swarm_runtime()
+        loaded = runtime._store.load_run(run_id)
+        if not loaded:
+            raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
+
+        run = runtime._store.reconcile_run(loaded, write=True)
+
+        from src.swarm.models import public_model_metadata, public_provider_metadata
+        from src.swarm.serialization import serialize_task
+
+        return {
+            "id": run.id,
+            "preset_name": run.preset_name,
+            "status": run.status.value,
+            "is_stale": runtime._store.is_run_stale(run),
+            "user_vars": run.user_vars,
+            "agents": [a.model_dump() for a in run.agents],
+            "tasks": [
+                {
+                    **serialize_task(t),
+                    # Keep the existing REST field while sharing the public
+                    # serializer used by the other swarm read paths.
+                    "worker_iterations": getattr(t, "worker_iterations", 0),
+                }
+                for t in run.tasks
+            ],
+            "created_at": run.created_at,
+            "completed_at": run.completed_at,
+            "final_report": run.final_report,
+            "report_is_partial": run.report_is_partial,
+            # Key names AND value policy mirror the MCP run payload
+            # (mcp_server._run_to_dict): provider/model pass through the same
+            # public-metadata gate on read, so a run.json written before that
+            # gate existed cannot leak an endpoint- or credential-shaped string
+            # to a browser client. Totals come from the reconciled run, so a
+            # never-run run reports int 0 totals and token_source None.
+            "total_input_tokens": run.total_input_tokens,
+            "total_output_tokens": run.total_output_tokens,
+            "provider": public_provider_metadata(run.provider),
+            "model": public_model_metadata(run.model),
+            "token_source": run.token_source,
+        }
+
+    @app.get(
+        "/swarm/runs/{run_id}/events",
+        dependencies=[Depends(require_event_stream_auth)],
+    )
+    async def swarm_run_events(
+        run_id: str,
+        request: Request,
+        last_index: int = Query(0, ge=0),
+        last_event_id: int | None = Header(None, alias="Last-Event-ID", ge=0),
+    ):
+        """SSE stream for a swarm run."""
+        import asyncio
+
+        _host_validate_path_param(run_id, "run_id")
+        runtime = _get_swarm_runtime()
+        if not runtime._store.load_run(run_id):
+            raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
+
+        async def event_stream():
+            # Browser EventSource reconnects with Last-Event-ID. Keep the
+            # existing query parameter for non-browser and older clients.
+            idx = last_event_id if last_event_id is not None else last_index
+            while True:
+                if await request.is_disconnected():
+                    break
+                events = runtime._store.read_events(run_id, after_index=idx)
+                for evt in events:
+                    idx += 1
+                    yield f"id: {idx}\nevent: {evt.type}\ndata: {json.dumps(evt.model_dump(), ensure_ascii=False)}\n\n"
+                run = runtime._store.load_run(run_id)
+                if not run:
+                    yield 'event: done\ndata: {"status": "missing"}\n\n'
+                    break
+                # Reconcile so a zombie running run can still close this SSE
+                # stream cleanly — without it, a dead host would keep the
+                # stream open forever and block the dashboard's "done" state.
+                reconciled = runtime._store.reconcile_run(run, write=True)
+                if reconciled.status.value in ("completed", "failed", "cancelled"):
+                    yield f'event: done\ndata: {{"status": "{reconciled.status.value}"}}\n\n'
+                    break
+                await asyncio.sleep(2)
+
+        return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+    @app.post("/swarm/runs/{run_id}/cancel", dependencies=[Depends(require_auth)])
+    async def cancel_swarm_run(run_id: str):
+        """Cancel an active swarm run."""
+        _host_validate_path_param(run_id, "run_id")
+        runtime = _get_swarm_runtime()
+        ok = runtime.cancel_run(run_id)
+        if not ok:
+            # Runs started by the agent are owned by a runtime created inside the
+            # tool call; the module index is the only handle that reaches them.
+            from src.swarm.runtime import cancel_indexed_run
+
+            ok = cancel_indexed_run(run_id)
+        if not ok:
+            raise HTTPException(status_code=404, detail=f"No active run {run_id}")
+        return {"status": "cancelled"}
+
+    @app.post("/swarm/runs/{run_id}/retry", dependencies=[Depends(require_auth)])
+    async def retry_swarm_run(run_id: str, http_request: Request, resume: bool = Query(False)):
+        """Retry a failed, stale, or cancelled swarm run.
+
+        Creates a new run with the same preset and user_vars as the original.
+        ``resume=true`` replays: completed upstream tasks and their artifacts
+        are carried into the new run. Compatible unfinished tasks continue
+        from saved context; tasks without checkpoints restart from those reports.
+        """
+        _host_validate_path_param(run_id, "run_id")
+        runtime = _get_swarm_runtime()
+        loaded = runtime._store.load_run(run_id)
+        if not loaded:
+            raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
+
+        # Reconcile first so a stale "running" run whose host died gets demoted
+        # before we gate on status; only a genuinely active run blocks retry.
+        from src.swarm.models import RunStatus
+
+        reconciled = runtime._store.reconcile_run(loaded, write=True)
+        if reconciled.status == RunStatus.running:
+            raise HTTPException(
+                status_code=409, detail="Cannot retry a running run. Cancel it first."
+            )
+        if resume and reconciled.status not in (RunStatus.failed, RunStatus.cancelled):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Cannot resume a run in status '{reconciled.status.value}'; "
+                    "resume only applies to failed or cancelled runs."
+                ),
+            )
+
+        try:
+            new_run = runtime.start_run(
+                reconciled.preset_name,
+                reconciled.user_vars or {},
+                include_shell_tools=_host_shell_tools_enabled_for_request(http_request, runtime.policy),
+                resume_from=reconciled if resume else None,
+            )
+            return {
+                "id": new_run.id,
+                "status": new_run.status.value,
+                "preset_name": new_run.preset_name,
+            }
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))

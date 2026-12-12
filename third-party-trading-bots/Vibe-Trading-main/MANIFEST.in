@@ -1,0 +1,41 @@
+include LICENSE
+include NOTICE
+include README.md
+include README_zh.md
+include README_ja.md
+include README_ko.md
+include README_ar.md
+include README_es.md
+include README_id.md
+recursive-include guides *.md
+include pyproject.toml
+include Dockerfile
+include docker-compose.yml
+
+# Developer entry-point template
+include agent/.env.example
+
+# Runtime schema-loading policy
+include agent/src/product/tool_loading.json
+
+# Alpha Zoo factor metadata and per-zoo LICENSE / NOTICE files
+recursive-include agent/src/factors *.yaml *.md
+
+# Tests shipped so dev installs can run `pytest` against the package, with
+# the CSV / JSON fixtures they read. Files prefixed with `_` are local debug
+# scripts and `test_e2e_*.py` local live harnesses, both kept untracked — keep
+# them out of the sdist even if present in the working tree. `_*.py` also
+# matches `__init__.py`, which the package-style test directories need, so it
+# is re-included last.
+recursive-include agent/tests *.py *.csv *.json
+recursive-exclude agent/tests _*.py
+recursive-exclude agent/tests test_e2e_*.py
+recursive-include agent/tests __init__.py
+
+# Strip generated / VCS / editor noise
+global-exclude __pycache__
+global-exclude *.py[cod]
+global-exclude *.so
+global-exclude .DS_Store
+global-exclude .pytest_cache
+global-exclude *.egg-info

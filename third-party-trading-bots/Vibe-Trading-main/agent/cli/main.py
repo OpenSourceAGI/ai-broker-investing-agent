@@ -1,0 +1,1179 @@
+"""Interactive CLI front door for Vibe-Trading."""
+
+from __future__ import annotations
+
+from src.config.accessor import get_env_config
+from src.product.tool_policy import ToolPolicy
+
+import cli.commands.dispatch as _cmd_dispatch
+
+import importlib
+import logging
+import sys
+import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, TYPE_CHECKING, TypeVar
+
+from cli.intro import print_banner
+from cli.onboard import run_onboarding
+from cli.theme import get_console
+
+if TYPE_CHECKING:
+    from cli.commands.slash_router import Command
+
+_MaxIterDefault = TypeVar("_MaxIterDefault", int, None)
+
+
+def _register_live_slash_commands() -> None:
+    """Surface connector live-trading slash commands in the shared registry."""
+    from cli.commands import slash_router
+
+    added = _insert_slash_commands(
+        slash_router.Command(
+            "connector", "Trading connector profiles (status / start / halt)", "cli.main"
+        ),
+        slash_router.Command(
+            "halt", "Kill switch — halt ALL live trading now", "cli.main"
+        ),
+        slash_router.Command(
+            "resume", "Clear the kill switch (re-enable live trading)", "cli.main"
+        ),
+    )
+    # Resolve /stop as the /halt kill-switch alias (SPEC Consent §4).
+    if added and "stop" not in slash_router._ALIASES:
+        slash_router._ALIASES = {**slash_router._ALIASES, "stop": "halt"}
+
+
+def _register_data_slash_commands() -> None:
+    """Surface data partner settings in the shared slash registry."""
+    from cli.commands.slash_router import Command
+
+    _insert_slash_commands(Command("data", "Show data partner settings", "cli.main"))
+
+
+def _insert_slash_commands(*additions: Command) -> bool:
+    from cli.commands import slash_router
+
+    commands = list(slash_router.SLASH_COMMANDS)
+    names = {command.name for command in commands}
+    new = [command for command in additions if command.name not in names]
+    if not new:
+        return False
+    quit_index = next((i for i, command in enumerate(commands) if command.name == "quit"), len(commands))
+    commands[quit_index:quit_index] = new
+    slash_router.SLASH_COMMANDS = tuple(commands)
+    return True
+
+
+_register_live_slash_commands()
+_register_data_slash_commands()
+
+
+_AGENT_DIR = Path(__file__).resolve().parents[1]
+_ENV_PATH = Path.home() / ".vibe-trading" / ".env"
+_PROJECT_ENV_PATH = _AGENT_DIR / ".env"
+_CWD_ENV_PATH = Path.cwd() / ".env"
+# Keep the startup banner informative if registry discovery fails.
+_FALLBACK_SKILLS = 77
+_FALLBACK_TOOLS = 31
+
+# Reuse discovery and session storage across slash commands.
+_BANNER_STATS_CACHE: Dict[str, Any] = {}
+_SESSION_STORE_CACHE: Any = None
+
+
+# Stat probes (best-effort, never blocking)
+
+
+def _probe_model_name() -> str:
+    """Return the configured LLM model id, or a placeholder."""
+    from src.config.accessor import get_env_config
+
+    name = get_env_config().llm.langchain_model_name or get_env_config().llm.openai_model
+    if name:
+        return name
+    env_path = _first_existing_env_path()
+    if env_path is None:
+        return "unset (use /model to pick one)"
+    try:
+        text = env_path.read_text(encoding="utf-8")
+        for line in text.splitlines():
+            if line.startswith("LANGCHAIN_MODEL_NAME="):
+                return line.split("=", 1)[1].strip()
+            if line.startswith("OPENAI_MODEL="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return "unset (use /model to pick one)"
+
+
+def _probe_tool_count() -> int:
+    """Count registered tools without blocking startup on import errors."""
+    try:
+        from src.tools import build_registry
+
+        return len(build_registry(policy=ToolPolicy.from_config(get_env_config())))
+    except Exception:  # noqa: BLE001 — never block startup on stats
+        return _FALLBACK_TOOLS
+
+
+def _probe_skill_count() -> int:
+    """Count bundled + user skills without blocking startup on import errors."""
+    try:
+        from src.product.resources.skills import SkillsLoader
+
+        loader = SkillsLoader()
+        return len(loader.skills)
+    except Exception:  # noqa: BLE001
+        return _FALLBACK_SKILLS
+
+
+def _probe_session_count() -> int:
+    """Count recorded sessions from the SQLite store."""
+    from src.config.paths import get_runtime_root
+
+    db_path = get_runtime_root() / "sessions.db"
+    if not db_path.exists():
+        return 0
+    try:
+        import sqlite3
+
+        with sqlite3.connect(str(db_path)) as conn:
+            row = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()
+            return int(row[0]) if row else 0
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _collect_banner_stats(*, refresh: bool = False) -> Dict[str, Any]:
+    """Return the four banner stat values, computing them at most once."""
+    if _BANNER_STATS_CACHE and not refresh:
+        return dict(_BANNER_STATS_CACHE)
+    stats: Dict[str, Any] = {
+        "model": _probe_model_name(),
+        "skills": _probe_skill_count(),
+        "tools": _probe_tool_count(),
+        "sessions": _probe_session_count(),
+    }
+    _BANNER_STATS_CACHE.clear()
+    _BANNER_STATS_CACHE.update(stats)
+    return dict(stats)
+
+
+# Routing helpers
+
+
+def _is_interactive_invocation(argv: Sequence[str]) -> bool:
+    """Decide whether this invocation should drive the interactive loop."""
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        return False
+    if not argv:
+        return True
+    if argv[0].startswith("-"):
+        return False
+    return _is_supported_chat_invocation(argv)
+
+
+def _is_supported_chat_invocation(argv: Sequence[str]) -> bool:
+    """Return True for chat invocations handled by the interactive front door."""
+    if not argv or argv[0] != "chat":
+        return False
+    if len(argv) == 1:
+        return True
+    valid_shape = (
+        len(argv) == 2 and argv[1].startswith("--max-iter=")
+        or len(argv) == 3 and argv[1] == "--max-iter"
+    )
+    return valid_shape and _extract_max_iter(argv, default=None) is not None
+
+
+def _maybe_run_onboarding() -> bool:
+    """Run the first-launch wizard when every provider ``.env`` candidate is missing."""
+    if _first_existing_env_path() is not None:
+        return True
+    console = get_console()
+    written = run_onboarding(console=console)
+    if written is None:
+        return False
+    # Reload env so downstream code picks up the fresh credentials.
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(written, override=True)
+    except Exception:  # noqa: BLE001 — legacy will load again later
+        pass
+    return True
+
+
+def _env_candidates() -> tuple[Path, ...]:
+    """Return provider `.env` candidates in the same order as ``src.providers.settings``."""
+    return (_ENV_PATH, _PROJECT_ENV_PATH, _CWD_ENV_PATH)
+
+
+def _first_existing_env_path() -> Path | None:
+    """Return the first configured `.env` candidate that exists, if any."""
+    for path in _env_candidates():
+        if path.exists():
+            return path
+    return None
+
+
+def _show_banner() -> None:
+    """Print the welcome banner using best-effort stat probes."""
+    stats = _collect_banner_stats()
+    console = get_console()
+    print_banner(console, **stats)
+    # Advertise connector commands without enabling live profiles (SPEC.md §9 audit).
+    console.print(
+        "  [dim]Live trading (opt-in, read-only by default): "
+        "[/dim][bold]/connector[/bold][dim] in chat · "
+        "[/dim][bold]vibe-trading connector --help[/bold][dim] · "
+        "[/dim][bold]/halt[/bold][dim] = kill switch.[/dim]"
+    )
+    console.print()
+
+
+# Interactive context
+
+
+@dataclass
+class InteractiveContext:
+    """Track recap-only text and pending proposals for direct user consent (SPEC.md Consent §2)."""
+
+    session_id: Optional[str] = None
+    transcript: List[Dict[str, str]] = field(default_factory=list)
+    max_iter: int = 50
+    debug: bool = False
+    last_recap_len: int = 0
+    pending_prompt: Optional[str] = None
+    pending_proposal: Optional[Dict[str, Any]] = None
+    pending_scheduled_proposal: Optional[Dict[str, Any]] = None
+
+
+# Session-store integration
+
+
+def _session_store() -> Any:
+    """Return a process-wide :class:`SessionStore` rooted at the user-level sessions dir."""
+    global _SESSION_STORE_CACHE
+    if _SESSION_STORE_CACHE is None:
+        from cli.commands.common import SESSIONS_DIR
+        from src.session.store import SessionStore
+
+        _SESSION_STORE_CACHE = SessionStore(base_dir=SESSIONS_DIR)
+    return _SESSION_STORE_CACHE
+
+
+def _session_transcript(store: Any, session_id: str) -> list[dict]:
+    """Load the user/assistant text of a session, for the resume banner and recap."""
+    try:
+        messages = store.get_messages(session_id, limit=None)
+    except Exception:  # noqa: BLE001 — persistence error → empty transcript
+        return []
+    return [
+        {"role": m.role, "content": m.content}
+        for m in messages
+        if m.role in {"user", "assistant"} and m.content.strip()
+    ]
+
+
+def _prior_turns(transcript: list[dict]) -> int:
+    """Count the turns a transcript holds (one per user message)."""
+    return sum(1 for m in transcript if m["role"] == "user")
+
+
+def _new_session(prompt_preview: str) -> Optional[str]:
+    """Create a fresh session record."""
+    title = prompt_preview[:60] or "untitled"
+    try:
+        from src.session.models import Session, SessionStatus
+
+        store = _session_store()
+        session = Session(
+            title=title,
+            status=SessionStatus.ACTIVE,
+        )
+        store.create_session(session)
+    except Exception:  # noqa: BLE001 — never block the turn on persistence
+        return None
+
+    # Keep search indexing failures from blocking the turn.
+    try:
+        from src.session.search import get_shared_index
+
+        get_shared_index().index_session(session.session_id, title)
+    except Exception:  # noqa: BLE001
+        pass
+    return session.session_id
+
+
+def _maybe_resume_last_session(console: Any) -> Optional[Dict[str, Any]]:
+    """Prompt to resume the most recent session, if any exist."""
+    try:
+        store = _session_store()
+        sessions = store.list_sessions(limit=1)
+    except Exception:  # noqa: BLE001
+        return None
+    if not sessions:
+        return None
+
+    last = sessions[0]
+    title = last.title or "(untitled)"
+    console.print()
+    console.print(
+        f"[dim]Resume last session ({title})? (r)esume / (n)ew (default: new)[/dim]"
+    )
+    try:
+        raw_choice = input("> ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return None
+    choice = raw_choice.lower()
+    if choice in {"", "n", "new", "no"}:
+        return None
+    if choice not in {"r", "resume", "y", "yes"}:
+        return {"pending_input": raw_choice}
+
+    return {
+        "session_id": last.session_id,
+        "transcript": _session_transcript(store, last.session_id),
+        "title": title,
+    }
+
+
+# Async preflight
+
+
+# Slash dispatch
+
+
+# Module paths that fan out to multiple commands via ``run(ctx, name, *args)``.
+_MULTI_COMMAND_MODULES = frozenset({
+    "cli.commands.chat",
+    "cli.commands.show",
+    "cli.commands.session",
+})
+
+
+def _suggest_commands(unknown: str) -> List[str]:
+    """Return up to three "did you mean" suggestions for ``unknown``."""
+    import difflib
+
+    from cli.commands.slash_router import SLASH_COMMANDS, match_commands
+
+    all_names = [cmd.name for cmd in SLASH_COMMANDS]
+    primary = difflib.get_close_matches(unknown, all_names, n=3, cutoff=0.6)
+
+    # Use subsequence matches to fill short suggestions missed by edit distance.
+    suggestions: list[str] = list(primary)
+    if len(suggestions) < 3:
+        for cmd in match_commands("/" + unknown):
+            if cmd.name not in suggestions:
+                suggestions.append(cmd.name)
+                if len(suggestions) >= 3:
+                    break
+    return suggestions[:3]
+
+
+def _dispatch_slash(line: str, ctx: InteractiveContext) -> int:
+    """Route a slash command line to its handler."""
+    from cli.commands.slash_router import find_exact
+
+    console = get_console()
+    stripped = line.lstrip().lstrip("/")
+    parts = stripped.split()
+    if not parts:
+        console.print("[dim]Type /help to see available commands.[/dim]")
+        return 0
+    name, *args = parts
+    cmd = find_exact(name)
+    if cmd is None:
+        # Use edit distance to catch transposed characters.
+        suggestions = _suggest_commands(name)
+        console.print(f"[bold red]Unknown command:[/] /{name}")
+        if suggestions:
+            preview = ", ".join(f"/{s}" for s in suggestions)
+            console.print(f"[dim]Did you mean: {preview}?[/dim]")
+        console.print("[dim]Type /help to see available commands.[/dim]")
+        return 0
+
+    try:
+        module = importlib.import_module(cmd.handler_module)
+    except ImportError as exc:
+        console.print(
+            f"[bold red]Failed to load /{cmd.name} handler ({exc})[/bold red]"
+        )
+        return 0
+
+    try:
+        if cmd.handler_module in _MULTI_COMMAND_MODULES:
+            return int(module.run(ctx, cmd.name, *args))
+        return int(module.run(ctx, *args))
+    except SystemExit as exc:
+        # Keep the REPL open when a handler fails.
+        code = exc.code
+        if code in (None, 0, 2):
+            return 2
+        console.print(f"[bold red]/{cmd.name} exited with code {code}[/]")
+        return 0
+    except Exception as exc:  # noqa: BLE001 — never let a handler kill the loop
+        console.print(f"[bold red]/{cmd.name} raised {type(exc).__name__}: {exc}[/]")
+        return 0
+
+
+# Interactive loop
+
+
+def _print_debug_summary(
+    console: Any,
+    result: Dict[str, Any],
+    elapsed: float,
+) -> None:
+    """Render the one-line debug summary after a turn."""
+    iterations = result.get("iterations", "?")
+    usage = result.get("usage") or {}
+    console.print(
+        f"[dim][debug] iter={iterations} tools={result.get('tool_count', '?')} "
+        f"elapsed={elapsed:.1f}s tokens in={usage.get('input_tokens', '?')} "
+        f"out={usage.get('output_tokens', '?')}[/dim]"
+    )
+
+
+def _run_one_turn(user_input: str, ctx: InteractiveContext) -> None:
+    """Execute a single agent turn with the Rich dashboard."""
+    from cli.ui.rail import RailRunDashboard as _RunDashboard
+    from cli.commands.execution import _run_agent
+    from rich.live import Live
+
+    console = get_console()
+
+    if ctx.session_id is None:
+        # Keep a fallback session ID so research-goal calls can still run (#885).
+        ctx.session_id = _new_session(user_input) or uuid.uuid4().hex[:12]
+
+    start = time.perf_counter()
+    dashboard = _RunDashboard(user_input, ctx.max_iter)
+    # Capture the proposal so the next pick bypasses the model (SPEC.md Consent §2).
+    captured_proposal: Dict[str, Any] = {}
+
+    def _capture_proposal(payload: Dict[str, Any]) -> None:
+        captured_proposal.clear()
+        captured_proposal.update(payload)
+
+    # Keep the final timeline visible after the run (audit item 4).
+    try:
+        with Live(
+            dashboard.render(),
+            console=console,
+            refresh_per_second=6,
+            transient=False,
+        ) as live:
+            dashboard.live = live
+            result = _run_agent(
+                user_input,
+                max_iter=ctx.max_iter,
+                dashboard=dashboard,
+                session_id=ctx.session_id or "",
+                proposal_sink=_capture_proposal,
+            )
+            dashboard.finish(result, time.perf_counter() - start)
+    except (KeyboardInterrupt, BrokenPipeError):
+        dashboard.close()
+        # Printing may also fail when a downstream pipe closes.
+        try:
+            console.print("\n[yellow]Interrupted[/yellow]")
+        except (BrokenPipeError, OSError):
+            pass
+        return
+
+    elapsed = time.perf_counter() - start
+    _print_interactive_result(console, result, elapsed)
+
+    # Wait for the live region to close so it cannot erase the consent choices (SPEC.md Consent §2).
+    if captured_proposal:
+        if captured_proposal.get("type") == "scheduled_research.proposal":
+            ctx.pending_scheduled_proposal = dict(captured_proposal)
+            _render_scheduled_proposal(console, ctx.pending_scheduled_proposal)
+        else:
+            ctx.pending_proposal = dict(captured_proposal)
+            _render_mandate_proposal(console, ctx.pending_proposal)
+
+    ctx.transcript.append({"role": "user", "content": user_input})
+    answer = (result.get("content") or "").strip()
+    if answer:
+        ctx.transcript.append({"role": "assistant", "content": answer})
+
+    if ctx.debug:
+        _print_debug_summary(console, result, elapsed)
+
+
+def _print_interactive_result(console: Any, result: Dict[str, Any], elapsed: float) -> None:
+    """Print the assistant answer after the rail without boxed run panels."""
+
+    from cli.ui.transcript import render_answer, render_elapsed_status
+    from cli.commands.inspection import _read_metric_values
+
+    content = (result.get("content") or "").strip()
+    if content:
+        console.print(render_answer(content))
+        console.print()
+    run_id = result.get("run_id")
+    run_dir = result.get("run_dir")
+    metrics = (
+        _read_metric_values(Path(run_dir) / "artifacts" / "metrics.csv") if run_dir else {}
+    )
+    if run_id and metrics:
+        console.print("[bold green]✓ Backtest complete[/bold green]")
+        metric_rows = (
+            ("Total return", "total_return", True),
+            ("Annual return", "annual_return", True),
+            ("Sharpe", "sharpe", False),
+            ("Max drawdown", "max_drawdown", True),
+            ("Win rate", "win_rate", True),
+            ("Trades", "trade_count", False),
+        )
+        for label, key, as_percent in metric_rows:
+            value = metrics.get(key)
+            if value is None:
+                continue
+            rendered = f"{value * 100:.1f}%" if as_percent else (
+                f"{int(value)}" if key == "trade_count" else f"{value:.2f}"
+            )
+            console.print(f"  {label:<14} [bold]{rendered}[/bold]")
+        console.print()
+        console.print(f"[bold]Run ID:[/bold] [cyan]{run_id}[/cyan]")
+        # A process spawned here would outlive the print command.
+        console.print(
+            f"[dim]Dashboard: run `vibe-trading serve`, then open "
+            f"/runs/{run_id}?view=dashboard[/dim]"
+        )
+    elif run_id:
+        console.print(f"[dim]/show {run_id} · {elapsed:.1f}s[/dim]")
+    console.print(render_elapsed_status(elapsed))
+
+
+def _print_recap_if_needed(console: Any, ctx: InteractiveContext) -> None:
+    """Print a dim recap once per completed turn."""
+
+    if len(ctx.transcript) <= ctx.last_recap_len:
+        return
+    from cli.ui.transcript import render_recap
+
+    recap = render_recap(ctx.transcript)
+    if recap is not None:
+        console.print()
+        console.print(recap)
+    ctx.last_recap_len = len(ctx.transcript)
+
+
+# Handle the kill switch and mandate picks before the model (SPEC.md Consent §2, §4).
+
+#: Bare turns that trip the kill switch when typed alone (case-insensitive).
+_HALT_WORDS = frozenset({"停", "停止", "stop", "kill", "halt", "停手"})
+
+_DEFAULT_LIVE_BROKER = "robinhood"
+
+
+def _is_halt_turn(text: str) -> bool:
+    """Return True if ``text`` is a bare kill-switch turn."""
+    token = text.strip().strip(".!。！ ").lower()
+    return token in _HALT_WORDS
+
+
+def _trip_halt_from_repl(console: Any, *, reason: str) -> None:
+    """Trip the global kill switch from the REPL and print a notice."""
+    try:
+        from src.live.halt import trip_halt
+
+        path = trip_halt(by="cli", reason=reason)
+    except Exception as exc:  # noqa: BLE001 — never let a halt failure kill the loop
+        console.print(f"[bold red]Failed to trip kill switch:[/bold red] {exc}")
+        return
+    console.print(
+        "[bold red]Live trading halted[/bold red] — all live order tools are now "
+        "disabled until you run [bold]/resume[/bold] or [bold]vibe-trading connector resume[/bold]."
+    )
+    console.print(f"[dim]HALT sentinel: {path}[/dim]")
+
+
+def _clear_halt_from_repl(console: Any) -> None:
+    """Clear the global kill switch from the REPL (``/resume``)."""
+    try:
+        from src.live.halt import clear_halt
+
+        cleared = clear_halt()
+    except Exception as exc:  # noqa: BLE001 — never let a resume failure kill the loop
+        console.print(f"[bold red]Failed to clear kill switch:[/bold red] {exc}")
+        return
+    if cleared:
+        console.print(
+            "[green]Live trading re-enabled[/green] — the global kill switch is cleared."
+        )
+    else:
+        console.print("[dim]No active global halt to clear.[/dim]")
+
+
+def _run_connector_command_from_repl(console: Any, args: list[str]) -> None:
+    """Route the REPL connector command through the privileged CLI dispatcher."""
+    from cli.commands.connectors import _dispatch_connector
+
+    _run_repl_subcommand(
+        console, "connector", args, _dispatch_connector,
+        "[list|status|start|stop|halt|resume|revoke]",
+    )
+
+
+def _run_repl_subcommand(console: Any, command: str, args: list[str], dispatch: Any, usage: str) -> None:
+    from cli.commands.parser import build_parser
+
+    try:
+        parsed = build_parser().parse_args([command, *(args or ["status"])])
+    except SystemExit:
+        console.print(f"[dim]Usage: /{command} {usage}[/dim]")
+        return
+    try:
+        dispatch(parsed)
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[bold red]/{command} failed:[/bold red] {exc}")
+
+
+def _is_numeric_pick(text: str) -> Optional[int]:
+    """Return the chosen ordinal if ``text`` is a bare numeric pick, else None."""
+    token = text.strip().strip(".。 ")
+    if token.isdigit():
+        value = int(token)
+        if value >= 1:
+            return value
+    return None
+
+
+def _render_mandate_proposal(console: Any, proposal: Dict[str, Any]) -> None:
+    """Print the numbered mandate-proposal choice block (SPEC.md Consent §2)."""
+    intent = proposal.get("intent_normalized") or "live trading"
+    account = proposal.get("account") or {}
+    acct_type = account.get("type")
+    acct_suffix = f" ({acct_type} account)" if acct_type else ""
+    profiles = proposal.get("profiles") or []
+
+    console.print()
+    if proposal.get("reauth_for"):
+        console.print(
+            f'[bold]AI proposes widening your mandate for "{intent}"{acct_suffix}:[/bold]'
+        )
+    else:
+        console.print(
+            f'[bold]AI proposes {len(profiles)} mandate(s) for "{intent}"{acct_suffix}:[/bold]'
+        )
+    console.print()
+
+
+    for profile in profiles:
+        ordinal = profile.get("ordinal", "?")
+        label = profile.get("label", "")
+        universe = profile.get("universe")
+        if isinstance(universe, (list, tuple)):
+            universe = "/".join(str(s) for s in universe)
+        bits = []
+        if universe:
+            bits.append(f"univ: {universe}")
+        if profile.get("max_order_usd") is not None:
+            bits.append(f"≤${profile['max_order_usd']}/order")
+        if profile.get("daily_trade_cap") is not None:
+            bits.append(f"{profile['daily_trade_cap']} trades/day")
+        leverage = profile.get("leverage")
+        if leverage in (None, "none", "None", 1, 1.0):
+            bits.append("no leverage")
+        elif leverage is not None:
+            bits.append(f"leverage {leverage}")
+        line = "  · ".join(bits)
+        console.print(f"  [bold cyan][{ordinal}][/bold cyan] {label}  {line}")
+        notes = profile.get("notes")
+        if notes:
+            console.print(f"      [dim]{notes}[/dim]")
+
+    console.print()
+    funding_note = proposal.get("funding_note") or (
+        "Funding is set by YOU in the broker; the agent cannot move money."
+    )
+    halt_note = proposal.get("halt_note") or '随时一句 "停" = kill switch, halts everything.'
+    console.print(f"  [dim]{funding_note}[/dim]")
+    console.print(f"  [dim]{halt_note}[/dim]")
+    console.print(
+        '  [bold]Pick a number to commit, or say "按 2 但每日笔数提到 10" to adjust.[/bold]'
+    )
+    console.print()
+
+
+def _render_scheduled_proposal(console: Any, proposal: Dict[str, Any]) -> None:
+    """Render the deterministic y/N confirmation block for a scheduled job."""
+    job = proposal.get("job") or {}
+    schedule = job.get("schedule") or {}
+    delivery = job.get("delivery") or {}
+    operation = proposal.get("operation")
+    verb = "创建" if operation == "create" else "取消"
+    channel_suffix = f" ({delivery.get('channel')})" if delivery.get("channel") else ""
+    console.print()
+    console.print(f"[bold orange1]定时研究确认 · {verb}[/bold orange1]")
+    console.print(f"  任务: {job.get('title') or job.get('id') or '?'}")
+    if operation == "create":
+        console.print(
+            f"  节奏: {schedule.get('expression')} · "
+            f"{schedule.get('timezone') or 'UTC'} · 截止 {schedule.get('end_at') or '无'}"
+        )
+        console.print(
+            f"  投递: {delivery.get('target_label') or '仅应用内'}{channel_suffix}"
+        )
+        if delivery.get("channel") == "email":
+            label = {"html": "HTML", "pdf": "PDF"}.get(delivery.get("format"), "纯文本")
+            console.print(f"  邮件格式: {label}")
+            if delivery.get("format") == "pdf":
+                protection = "开启" if delivery.get("protect_pdf") is True else "关闭"
+                console.print(f"  PDF 密码保护: {protection}")
+    console.print("确认执行？ [y/N]", style="bold", markup=False)
+
+
+def _handle_scheduled_proposal_reply(text: str, ctx: InteractiveContext) -> bool:
+    """Commit/discard an outstanding scheduled proposal before the model."""
+    token = text.strip().lower()
+    if token not in {"y", "yes", "确认", "n", "no", "取消", "放弃"}:
+        return False
+    proposal = ctx.pending_scheduled_proposal or {}
+    proposal_id = str(proposal.get("proposal_id") or "")
+    console = get_console()
+    try:
+        import httpx
+
+        from src.config.accessor import get_env_config, reset_env_config
+
+        reset_env_config()
+        api_config = get_env_config().api
+        base = api_config.vibe_trading_api_url.rstrip("/")
+        key = api_config.api_auth_key.strip()
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        endpoint = "commit" if token in {"y", "yes", "确认"} else "discard"
+        response = httpx.post(
+            f"{base}/scheduled-runs/proposals/{proposal_id}/{endpoint}",
+            headers=headers,
+            timeout=15.0,
+        )
+        response.raise_for_status()
+        result = response.json()
+        if token in {"y", "yes", "确认"}:
+            action = "创建" if proposal.get("operation") == "create" else "取消"
+            console.print(
+                f"[green]定时研究任务已{action}:[/green] "
+                f"{result.get('committed_job_id') or '?'}"
+            )
+        else:
+            console.print("[dim]已放弃这次定时研究变更。[/dim]")
+    except Exception as exc:  # noqa: BLE001 - keep proposal open for retry
+        console.print(f"[red]定时研究确认失败:[/red] {exc}")
+        return True
+    ctx.pending_scheduled_proposal = None
+    return True
+
+
+def _choose_mandate_account(accounts: List[Dict[str, Any]]) -> str:
+    """Ask the user which broker account a mandate may trade."""
+    console = get_console()
+    usable = [row for row in accounts if not row.get("deactivated") and row.get("agentic_allowed")]
+    if not usable:
+        console.print("[yellow]The broker lists no active account that allows agentic trading.[/yellow]")
+        return ""
+    console.print("[bold]Which account may this mandate trade?[/bold]")
+    for index, row in enumerate(usable, start=1):
+        default = " [dim](broker default)[/dim]" if row.get("is_default") else ""
+        console.print(f"  [{index}] {row.get('label')}{default}")
+    try:
+        raw = input("account > ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return ""
+    if not raw.isdigit() or not 1 <= int(raw) <= len(usable):
+        return ""
+    return str(usable[int(raw) - 1]["account_ref"])
+
+
+def _commit_mandate(
+    proposal: Dict[str, Any],
+    selected_ordinal: int,
+    *,
+    choose_account: Any = None,
+) -> Dict[str, Any]:
+    """Commit a mandate selection via the surface commit endpoint."""
+    import httpx
+
+    from src.api.live_routes import CommitMandateRequest
+    from src.config.accessor import get_env_config, reset_env_config
+
+    reset_env_config()
+    api_config = get_env_config().api
+    base = api_config.vibe_trading_api_url.rstrip("/")
+    key = api_config.api_auth_key.strip()
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    try:
+        account = proposal.get("account") or {}
+        body = CommitMandateRequest.model_validate(
+            {
+                "broker": account.get("broker"),
+                "proposal_id": proposal.get("proposal_id"),
+                "selected_ordinal": selected_ordinal,
+                "adjustments": None,
+                "session_id": proposal.get("session_id"),
+                "account_ref": account.get("account_ref", ""),
+                "consent_ack": True,
+            }
+        ).model_dump(mode="json")
+
+        listing = httpx.get(
+            f"{base}/live/accounts",
+            params={"broker": body["broker"]},
+            headers=headers,
+            timeout=30.0,
+        )
+        listing.raise_for_status()
+        accounts = listing.json()
+        if accounts.get("account_selection_required"):
+            chooser = choose_account or _choose_mandate_account
+            body["account_ref"] = chooser(list(accounts.get("accounts") or []))
+            if not body["account_ref"]:
+                return {"status": "error", "error": "no account was chosen for this mandate"}
+
+        response = httpx.post(
+            f"{base}/mandate/commit",
+            json=body,
+            headers=headers,
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        return response.json()
+    except Exception as exc:  # noqa: BLE001 — surface a clean error to the user
+        return {"status": "error", "error": str(exc)}
+
+
+def _handle_proposal_reply(text: str, ctx: InteractiveContext) -> bool:
+    """Intercept a reply while a mandate proposal is outstanding."""
+    console = get_console()
+    ordinal = _is_numeric_pick(text)
+    if ordinal is None:
+        # Keep the proposal pending until the agent replaces it.
+        return False
+
+    proposal = ctx.pending_proposal or {}
+    profiles = proposal.get("profiles") or []
+    valid_ordinals = {p.get("ordinal") for p in profiles}
+    if valid_ordinals and ordinal not in valid_ordinals:
+        console.print(
+            f"[yellow]No option [{ordinal}] in this proposal.[/yellow] "
+            f"Pick one of: {', '.join(str(o) for o in sorted(o for o in valid_ordinals if o is not None))}, "
+            "or type an adjust sentence."
+        )
+        return True
+
+    console.print(f"[dim]Committing mandate option [{ordinal}]…[/dim]")
+    result = _commit_mandate(proposal, ordinal)
+    if result.get("status") == "error":
+        console.print(f"[red]Commit failed:[/red] {result.get('error')}")
+        console.print("[dim]The proposal is still open — pick again once the issue is resolved.[/dim]")
+        return True
+
+    ctx.pending_proposal = None
+    mandate_id = result.get("mandate_id") or "?"
+    console.print(f"[green]Mandate {mandate_id} active.[/green]")
+    return True
+
+
+def _interactive_loop(
+    max_iter: int,
+    resume_session_id: Optional[str] = None,
+    *,
+    input_reader: Any = None,
+    session_factory: Any = None,
+    session_store: Any = None,
+) -> int:
+    """Drive the new interactive REPL."""
+    console = get_console()
+
+    # Avoid racing prompt_toolkit with preflight writes to stdout on startup.
+
+    ctx = InteractiveContext(max_iter=max_iter)
+    pending_input: Optional[str] = None
+    store = session_store or _session_store()
+
+    if resume_session_id:
+        try:
+            session = store.get_session(resume_session_id)
+        except Exception:  # noqa: BLE001
+            session = None
+        if session is None:
+            console.print(f"[red]Session {resume_session_id} not found[/red]")
+            return 1
+        ctx.session_id = resume_session_id
+        ctx.transcript = _session_transcript(store, resume_session_id)
+        console.print(
+            f"[dim]Resumed session: {session.title or session.session_id} "
+            f"({_prior_turns(ctx.transcript)} prior turns)[/dim]"
+        )
+    else:
+        # Offer the most recent session for resume (audit item 8).
+        resume = _maybe_resume_last_session(console) if session_store is None else None
+        if resume is not None:
+            if "pending_input" in resume:
+                pending_input = str(resume["pending_input"])
+            else:
+                ctx.session_id = resume["session_id"]
+                ctx.transcript = list(resume["transcript"])
+                console.print(
+                    f"[dim]Resumed session: {resume['title']} "
+                    f"({_prior_turns(ctx.transcript)} prior turns)[/dim]"
+                )
+
+    # Build the prompt session once so history + completer persist.
+    try:
+        from cli.input import ctrl_c_within_window, get_user_input, make_session
+    except Exception as exc:  # noqa: BLE001 — input dependency is required for the REPL
+        console.print(f"[red]Failed to initialise input layer: {exc}[/red]")
+        return 1
+
+    session = session_factory() if session_factory is not None else make_session()
+    read_input = input_reader or (lambda prompt_session: get_user_input(session=prompt_session))
+
+    while True:
+        if pending_input is not None:
+            user_input = pending_input
+            pending_input = None
+        else:
+            _print_recap_if_needed(console, ctx)
+            try:
+                user_input = read_input(session)
+            except KeyboardInterrupt:
+                # Should not reach here — the keybinding raises EOFError instead.
+                continue
+            except EOFError:
+                # The keybinding caches the interval between Ctrl+C presses for double-press exit.
+                if ctrl_c_within_window(session, window_sec=2.0):
+                    break
+                console.print(
+                    "[dim]Press Ctrl+C again within 2s, Ctrl+D, or type /quit to exit[/dim]"
+                )
+                continue
+
+        text = user_input.strip()
+        if not text:
+            continue
+        if text.lower() in {"q", "quit", "exit"}:
+            break
+
+        # Intercept the kill switch before the model so cancellation works mid-stream (SPEC.md Consent §4).
+        if _is_halt_turn(text):
+            _trip_halt_from_repl(console, reason=f"repl turn: {text}")
+            ctx.pending_proposal = None
+            continue
+
+        # Commit exact schedule confirmations at the REPL boundary, before model dispatch.
+        if ctx.pending_scheduled_proposal is not None and not text.startswith("/"):
+            if _handle_scheduled_proposal_reply(text, ctx):
+                continue
+
+        # Commit numeric picks directly and send adjustments for a fresh proposal (SPEC.md Consent §2).
+        if ctx.pending_proposal is not None and not text.startswith("/"):
+            if _handle_proposal_reply(text, ctx):
+                continue
+
+        if text.startswith("/"):
+            # Keep privileged live commands off the model path (SPEC.md Consent §4 / §9 Decision 1).
+            slash_tokens = text.lstrip("/").split()
+            slash_name = slash_tokens[0].lower() if slash_tokens else ""
+            if slash_name in {"halt", "stop"}:
+                _trip_halt_from_repl(console, reason=f"/{slash_name}")
+                ctx.pending_proposal = None
+                continue
+            if slash_name == "resume":
+                _clear_halt_from_repl(console)
+                continue
+            if slash_name == "connector":
+                _run_connector_command_from_repl(console, slash_tokens[1:])
+                continue
+            if slash_name == "data":
+                from cli.commands.data import _dispatch_data
+
+                _run_repl_subcommand(console, "data", slash_tokens[1:], _dispatch_data, "[status]")
+                continue
+            rc = _dispatch_slash(text, ctx)
+            if rc == 2:
+                break
+            # Run prompts queued by slash handlers without another stdin read.
+            queued = ctx.pending_prompt
+            if queued:
+                ctx.pending_prompt = None
+                _run_one_turn(queued, ctx)
+            continue
+
+        _run_one_turn(text, ctx)
+
+    console.print("[dim]Goodbye[/dim]")
+    if ctx.session_id:
+        console.print(
+            f"[dim]To resume this session:[/dim] [bold]vibe-trading resume {ctx.session_id}[/bold]"
+        )
+    return 0
+
+
+# Public entry point
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    """Start the interactive CLI, resume a session, or dispatch a command.
+
+    Args:
+        argv: Argument list excluding the executable. Defaults to sys.argv[1:].
+
+    Returns:
+        Exit code from the interactive loop or command handler, or zero if onboarding was cancelled.
+    """
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+
+    # Migrate pre-#904 state without blocking CLI startup on failure.
+    try:
+        from src.config import migrate as _migrate
+
+        _migrate.migrate_legacy_state()
+    except Exception:  # pragma: no cover — best-effort
+        logging.getLogger(__name__).warning(
+            "Legacy state migration failed", exc_info=True
+        )
+
+    interactive = _is_interactive_invocation(raw_argv)
+
+    if interactive:
+        if not _maybe_run_onboarding():
+            return 0
+        _show_banner()
+        max_iter = _extract_max_iter(raw_argv, default=50)
+        return _interactive_loop(max_iter)
+
+    if len(raw_argv) == 2 and raw_argv[0] == "resume":
+        max_iter = _extract_max_iter(raw_argv, default=50)
+        return _interactive_loop(max_iter=max_iter, resume_session_id=raw_argv[1])
+
+    return int(_cmd_dispatch.main(raw_argv))
+
+
+def _extract_max_iter(argv: Sequence[str], *, default: _MaxIterDefault) -> int | _MaxIterDefault:
+    """Pull ``--max-iter <N>`` (or ``--max-iter=N``) out of ``argv``."""
+    for index, token in enumerate(argv):
+        if token == "--max-iter" and index + 1 < len(argv):
+            value = argv[index + 1]
+        elif token.startswith("--max-iter="):
+            value = token.split("=", 1)[1]
+        else:
+            continue
+        try:
+            return int(value)
+        except ValueError:
+            break
+    return default
+
+
+def _entrypoint() -> None:
+    """Thin wrapper so the console script and ``python -m cli.main`` agree."""
+    sys.exit(main())
+
+
+# Optional typer integration (only used by ``python -m cli.main --help``)
+
+
+def _build_typer_app():  # type: ignore[no-untyped-def]
+    """Build a typer app that mirrors the legacy surface. Best-effort only."""
+    try:
+        import typer
+    except ImportError:
+        return None
+
+    app = typer.Typer(
+        add_completion=False,
+        no_args_is_help=False,
+        help="Vibe-Trading — natural-language finance research agent.",
+        rich_markup_mode=None,
+    )
+
+    @app.callback(invoke_without_command=True)
+    def _default(ctx: typer.Context) -> None:  # noqa: ANN001
+        if ctx.invoked_subcommand is None:
+            sys.exit(main(ctx.args))
+
+    @app.command("chat", help="Start the interactive ReAct chat loop.")
+    def _chat(
+        max_iter: int = typer.Option(50, "--max-iter", help="Maximum ReAct iterations."),
+    ) -> None:
+        sys.exit(main(["chat", "--max-iter", str(max_iter)]))
+
+    @app.command("serve", help="Start the FastAPI server.")
+    def _serve(
+        host: str = typer.Option("127.0.0.1", "--host"),
+        port: int = typer.Option(8000, "--port"),
+        dev: bool = typer.Option(False, "--dev", help="Also boot the Vite dev server."),
+    ) -> None:
+        forwarded = ["serve", "--host", host, "--port", str(port)]
+        if dev:
+            forwarded.append("--dev")
+        sys.exit(main(forwarded))
+
+    @app.command("list", help="List recent runs.")
+    def _list(limit: int = typer.Option(20, "--limit")) -> None:
+        sys.exit(main(["list", "--limit", str(limit)]))
+
+    @app.command("show", help="Show a recorded run by id.")
+    def _show(run_id: str = typer.Argument(...)) -> None:
+        sys.exit(main(["show", run_id]))
+
+    @app.command("init", help="Re-run the interactive setup wizard.")
+    def _init() -> None:
+        run_onboarding(console=get_console())
+
+    @app.command("setup", help="Install frontend deps and build the production bundle (cross-platform).")
+    def _setup(
+        frontend_dir: str = typer.Option(
+            "frontend",
+            "--frontend-dir",
+            help="Path to the frontend directory (relative to repo root or absolute).",
+        ),
+    ) -> None:
+        sys.exit(main(["setup", "--frontend-dir", frontend_dir]))
+
+    @app.command("dev", help="Start backend + Vite dev server in one process.")
+    def _dev(
+        port: int = typer.Option(8899, "--port", help="Backend port."),
+        frontend_port: int = typer.Option(
+            5899,
+            "--frontend-port",
+            help="Vite dev server port (must match vite.config.ts).",
+        ),
+        frontend_dir: str = typer.Option("frontend", "--frontend-dir"),
+    ) -> None:
+        sys.exit(
+            main(
+                [
+                    "dev",
+                    "--port",
+                    str(port),
+                    "--frontend-port",
+                    str(frontend_port),
+                    "--frontend-dir",
+                    frontend_dir,
+                ]
+            )
+        )
+
+    return app
+
+
+if __name__ == "__main__":
+    typer_app = _build_typer_app()
+    if typer_app is not None:
+        typer_app()
+    else:
+        _entrypoint()
+
+
+__all__ = ["main", "InteractiveContext"]

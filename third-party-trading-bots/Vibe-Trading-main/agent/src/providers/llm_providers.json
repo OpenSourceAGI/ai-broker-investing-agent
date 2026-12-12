@@ -1,0 +1,586 @@
+[
+  {
+    "name": "openrouter",
+    "label": "OpenRouter",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "base_url_env": "OPENROUTER_BASE_URL",
+    "default_model": "deepseek/deepseek-v4-pro",
+    "default_base_url": "https://openrouter.ai/api/v1",
+    "api_key_required": true,
+    "model_options": [
+      "deepseek/deepseek-v4-pro",
+      "deepseek/deepseek-v4.1-flash",
+      "openai/gpt-5.5-pro",
+      "google/gemini-3.5-flash",
+      "minimax/minimax-m3.1-flash:free",
+      "minimax/minimax-m3.1-flash",
+      "minimax/minimax-m3"
+    ],
+    "capabilities": {
+      "capture_reasoning": true,
+      "openrouter_reasoning_body": true
+    },
+    "setup": {
+      "order": 0,
+      "label": "OpenRouter (recommended - multiple models)",
+      "key_prefix": "sk-or-",
+      "key_placeholder": "sk-or-v1-..."
+    },
+    "onboarding": {
+      "order": 0,
+      "description": "recommended — 200+ models, one key",
+      "key_prefix": "sk-or-"
+    }
+  },
+  {
+    "name": "openai",
+    "label": "OpenAI",
+    "api_key_env": "OPENAI_API_KEY",
+    "base_url_env": "OPENAI_BASE_URL",
+    "default_model": "gpt-5.5",
+    "default_base_url": "https://api.openai.com/v1",
+    "api_key_required": true,
+    "capabilities": {
+      "top_level_reasoning_effort": true,
+      "official_hosts": [
+        "api.openai.com",
+        "openai.com"
+      ]
+    },
+    "setup": {
+      "order": 7,
+      "key_prefix": "sk-",
+      "key_placeholder": "sk-..."
+    },
+    "onboarding": {
+      "order": 1,
+      "description": "GPT-5.5 direct",
+      "key_prefix": "sk-"
+    },
+    "model_options": [
+      "gpt-5.5",
+      "gpt-5.5-pro",
+      "gpt-5.5-instant"
+    ]
+  },
+  {
+    "name": "anthropic",
+    "label": "Anthropic / Messages API Proxy",
+    "api_key_env": "ANTHROPIC_API_KEY",
+    "base_url_env": "ANTHROPIC_BASE_URL",
+    "default_model": "claude-sonnet-4-6",
+    "default_base_url": "https://api.anthropic.com",
+    "api_key_required": true,
+    "capabilities": {
+      "native_adapter_package": "langchain-anthropic"
+    },
+    "backend": "anthropic",
+    "onboarding": {
+      "order": 2,
+      "label": "Anthropic",
+      "description": "Anthropic Messages API or compatible proxy"
+    },
+    "model_options": [
+      "claude-sonnet-4-6",
+      "claude-opus-4-6",
+      "claude-haiku-4-5"
+    ]
+  },
+  {
+    "name": "openai-codex",
+    "label": "OpenAI Codex (ChatGPT OAuth)",
+    "api_key_env": null,
+    "base_url_env": "OPENAI_CODEX_BASE_URL",
+    "default_model": "openai-codex/gpt-6-sol",
+    "default_base_url": "https://chatgpt.com/backend-api/codex/responses",
+    "api_key_required": false,
+    "auth_type": "oauth",
+    "login_command": "vibe-trading provider login openai-codex",
+    "reasoning_efforts": [
+      "none",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra",
+      "persistent"
+    ],
+    "backend": "openai_codex",
+    "automatic_model_list": true,
+    "setup": {
+      "order": 19
+    },
+    "onboarding": {
+      "order": 3,
+      "label": "OpenAI Codex",
+      "description": "ChatGPT OAuth for Codex"
+    },
+    "model_options": [
+      "openai-codex/gpt-6-sol",
+      "openai-codex/gpt-6-astra",
+      "openai-codex/gpt-6-luna"
+    ]
+  },
+  {
+    "name": "deepseek",
+    "label": "DeepSeek",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "base_url_env": "DEEPSEEK_BASE_URL",
+    "default_model": "deepseek-v4-pro",
+    "default_base_url": "https://api.deepseek.com/v1",
+    "api_key_required": true,
+    "capabilities": {
+      "capture_reasoning": true,
+      "top_level_reasoning_effort": true,
+      "native_adapter_package": "langchain-deepseek"
+    },
+    "backend": "deepseek",
+    "setup": {
+      "order": 1,
+      "key_prefix": "sk-",
+      "key_placeholder": "sk-..."
+    },
+    "onboarding": {
+      "order": 4,
+      "description": "cheapest tier — good for batch backtest research",
+      "key_prefix": "sk-"
+    },
+    "model_options": [
+      "deepseek-v4-pro",
+      "deepseek-flash"
+    ],
+    "infer_model_prefixes": [
+      "deepseek"
+    ]
+  },
+  {
+    "name": "opencode",
+    "label": "OpenCode (Go / Zen)",
+    "api_key_env": "OPENCODE_API_KEY",
+    "base_url_env": "OPENCODE_BASE_URL",
+    "default_model": "deepseek-v4.1-flash",
+    "default_base_url": "https://opencode.ai/zen/go/v1",
+    "base_url_options": [
+      "https://opencode.ai/zen/go/v1",
+      "https://opencode.ai/zen/v1"
+    ],
+    "api_key_required": true,
+    "model_options": [
+      "deepseek-v4.1-flash",
+      "deepseek-v4-pro",
+      "glm-5.3-flash",
+      "minimax-m3.1-flash-free",
+      "minimax-m3.1-flash",
+      "minimax-m3"
+    ],
+    "capabilities": {
+      "capture_reasoning": true,
+      "default_headers": {
+        "User-Agent": "{user_agent}"
+      }
+    },
+    "runtime_variants": {
+      "opencode-zen": {
+        "name": "opencode-zen",
+        "api_key_env": "OPENAI_API_KEY",
+        "base_url_env": "OPENAI_BASE_URL",
+        "capture_reasoning": false,
+        "send_reasoning_content": false,
+        "gemini_thought_signatures": false,
+        "normalize_assistant_content": false,
+        "openrouter_reasoning_body": false,
+        "top_level_reasoning_effort": false,
+        "reasoning_effort_models": null,
+        "default_headers": {},
+        "native_adapter_package": null
+      },
+      "opencode-go": {
+        "name": "opencode-go",
+        "api_key_env": "OPENAI_API_KEY",
+        "base_url_env": "OPENAI_BASE_URL",
+        "capture_reasoning": false,
+        "send_reasoning_content": false,
+        "gemini_thought_signatures": false,
+        "normalize_assistant_content": false,
+        "openrouter_reasoning_body": false,
+        "top_level_reasoning_effort": false,
+        "reasoning_effort_models": null,
+        "default_headers": {},
+        "native_adapter_package": null
+      }
+    },
+    "setup": {
+      "order": 2,
+      "key_prefix": "sk-",
+      "key_placeholder": "sk-..."
+    },
+    "onboarding": {
+      "order": 5,
+      "label": "OpenCode",
+      "description": "Go / Zen relay — DeepSeek, GLM, Kimi, Qwen under one key",
+      "key_prefix": "sk-"
+    }
+  },
+  {
+    "name": "siliconflow-cn",
+    "label": "SiliconFlow (CN)",
+    "api_key_env": "SILICONFLOW_API_KEY",
+    "base_url_env": "SILICONFLOW_BASE_URL",
+    "default_model": "deepseek-ai/DeepSeek-V3.1-Terminus",
+    "default_base_url": "https://api.siliconflow.cn/v1",
+    "api_key_required": true,
+    "setup": {
+      "order": 3,
+      "key_prefix": "sk-",
+      "key_placeholder": "sk-..."
+    },
+    "onboarding": {
+      "order": 6,
+      "description": "OpenAI-compatible MaaS endpoint in China",
+      "key_prefix": "sk-"
+    },
+    "model_options": [
+      "deepseek-ai/DeepSeek-V3.1-Terminus"
+    ]
+  },
+  {
+    "name": "siliconflow-global",
+    "label": "SiliconFlow (Global)",
+    "api_key_env": "SILICONFLOW_GLOBAL_API_KEY",
+    "base_url_env": "SILICONFLOW_GLOBAL_BASE_URL",
+    "default_model": "deepseek-ai/DeepSeek-V3.1-Terminus",
+    "default_base_url": "https://api.siliconflow.com/v1",
+    "api_key_required": true,
+    "setup": {
+      "order": 4,
+      "key_prefix": "sk-",
+      "key_placeholder": "sk-..."
+    },
+    "onboarding": {
+      "order": 7,
+      "description": "OpenAI-compatible global MaaS endpoint",
+      "key_prefix": "sk-"
+    },
+    "model_options": [
+      "deepseek-ai/DeepSeek-V3.1-Terminus"
+    ]
+  },
+  {
+    "name": "nvidia",
+    "label": "NVIDIA NIM",
+    "api_key_env": "NVIDIA_API_KEY",
+    "base_url_env": "NVIDIA_BASE_URL",
+    "default_model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "default_base_url": "https://integrate.api.nvidia.com/v1",
+    "api_key_required": true,
+    "capabilities": {
+      "default_headers": {
+        "User-Agent": "{user_agent}"
+      }
+    },
+    "aliases": [
+      "nvidia-nim"
+    ],
+    "setup": {
+      "order": 6,
+      "key_prefix": "nvapi-",
+      "key_placeholder": "nvapi-..."
+    },
+    "onboarding": {
+      "order": 9,
+      "description": "hosted NVIDIA API catalog",
+      "key_prefix": "nvapi-"
+    },
+    "model_options": [
+      "nvidia/nemotron-3-ultra-550b-a55b"
+    ],
+    "infer_model_prefixes": [
+      "nvidia/"
+    ]
+  },
+  {
+    "name": "gemini",
+    "label": "Gemini",
+    "api_key_env": "GEMINI_API_KEY",
+    "base_url_env": "GEMINI_BASE_URL",
+    "default_model": "gemini-3.5-flash",
+    "default_base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "api_key_required": true,
+    "capabilities": {
+      "gemini_thought_signatures": true
+    },
+    "setup": {
+      "order": 8,
+      "key_placeholder": "api-key..."
+    },
+    "infer_model_prefixes": [
+      "gemini"
+    ]
+  },
+  {
+    "name": "groq",
+    "label": "Groq",
+    "api_key_env": "GROQ_API_KEY",
+    "base_url_env": "GROQ_BASE_URL",
+    "default_model": "meta-llama/llama-4-maverick-17b-128e-instruct",
+    "default_base_url": "https://api.groq.com/openai/v1",
+    "api_key_required": true,
+    "setup": {
+      "order": 9,
+      "key_prefix": "gsk_",
+      "key_placeholder": "gsk_..."
+    }
+  },
+  {
+    "name": "dashscope",
+    "label": "DashScope / Qwen",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "base_url_env": "DASHSCOPE_BASE_URL",
+    "default_model": "qwen-plus-latest",
+    "default_base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "api_key_required": true,
+    "setup": {
+      "order": 10,
+      "key_prefix": "sk-",
+      "key_placeholder": "sk-..."
+    }
+  },
+  {
+    "name": "qwen",
+    "label": "Qwen",
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "base_url_env": "DASHSCOPE_BASE_URL",
+    "default_model": "qwen-plus-latest",
+    "default_base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "api_key_required": true
+  },
+  {
+    "name": "zhipu",
+    "label": "Zhipu",
+    "api_key_env": "ZHIPU_API_KEY",
+    "base_url_env": "ZHIPU_BASE_URL",
+    "default_model": "glm-5.1",
+    "default_base_url": "https://open.bigmodel.cn/api/paas/v4",
+    "api_key_required": true,
+    "capabilities": {
+      "capture_reasoning": true
+    },
+    "setup": {
+      "order": 11,
+      "key_placeholder": "api-key..."
+    },
+    "infer_model_prefixes": [
+      "glm"
+    ]
+  },
+  {
+    "name": "glm",
+    "label": "GLM (Zhipu)",
+    "api_key_env": "ZHIPU_API_KEY",
+    "base_url_env": "ZHIPU_BASE_URL",
+    "default_model": "glm-5.1",
+    "default_base_url": "https://open.bigmodel.cn/api/paas/v4",
+    "api_key_required": true,
+    "capabilities": {
+      "capture_reasoning": true,
+      "name": "zhipu"
+    }
+  },
+  {
+    "name": "moonshot",
+    "label": "Moonshot / Kimi",
+    "api_key_env": "MOONSHOT_API_KEY",
+    "base_url_env": "MOONSHOT_BASE_URL",
+    "default_model": "kimi-k2.6",
+    "default_base_url": "https://api.moonshot.ai/v1",
+    "api_key_required": true,
+    "capabilities": {
+      "capture_reasoning": true,
+      "send_reasoning_content": true,
+      "normalize_assistant_content": true,
+      "top_level_reasoning_effort": true,
+      "reasoning_effort_models": [
+        "kimi-k3.1-pro"
+      ],
+      "default_headers": {
+        "User-Agent": "{user_agent}"
+      },
+      "official_hosts": [
+        "api.moonshot.ai"
+      ],
+      "forced_temperature": 1.0,
+      "forced_temperature_models": "kimi-(k\\d+|for-coding)",
+      "moonshot_user_agent": true
+    },
+    "aliases": [
+      "kimi"
+    ],
+    "setup": {
+      "order": 12,
+      "key_prefix": "sk-",
+      "key_placeholder": "sk-..."
+    },
+    "infer_model_substrings": [
+      "kimi",
+      "moonshot"
+    ]
+  },
+  {
+    "name": "kimi-coding",
+    "label": "Kimi for Coding (subscription plan)",
+    "api_key_env": "KIMI_CODING_API_KEY",
+    "base_url_env": "KIMI_CODING_BASE_URL",
+    "default_model": "kimi-for-coding",
+    "default_base_url": "https://api.kimi.com/coding/v1",
+    "api_key_required": true,
+    "capabilities": {
+      "capture_reasoning": true,
+      "send_reasoning_content": true,
+      "normalize_assistant_content": true,
+      "default_headers": {
+        "User-Agent": "{user_agent}"
+      },
+      "forced_temperature": 1.0,
+      "forced_temperature_models": "kimi-(k\\d+|for-coding)",
+      "moonshot_user_agent": true
+    }
+  },
+  {
+    "name": "minimax",
+    "label": "MiniMax",
+    "api_key_env": "MINIMAX_API_KEY",
+    "base_url_env": "MINIMAX_BASE_URL",
+    "default_model": "MiniMax-M3.1-Flash",
+    "model_options": [
+      "MiniMax-M3.1-Flash",
+      "MiniMax-M3"
+    ],
+    "default_base_url": "https://api.minimax.io/v1",
+    "base_url_options": [
+      "https://api.minimax.io/v1",
+      "https://api.minimaxi.com/v1"
+    ],
+    "api_key_required": true,
+    "setup": {
+      "order": 13,
+      "key_placeholder": "api-key..."
+    },
+    "capabilities": {
+      "min_temperature": 0.01
+    },
+    "model_capabilities": {
+      "MiniMax-M3.1-Flash": {
+        "capture_reasoning": true,
+        "send_reasoning_content": true
+      }
+    }
+  },
+  {
+    "name": "mimo",
+    "label": "Xiaomi MIMO",
+    "api_key_env": "MIMO_API_KEY",
+    "base_url_env": "MIMO_BASE_URL",
+    "default_model": "MiMo-72B-A27B",
+    "default_base_url": "https://api.xiaomimimo.com/v1",
+    "api_key_required": true,
+    "setup": {
+      "order": 14,
+      "key_placeholder": "api-key..."
+    }
+  },
+  {
+    "name": "zai",
+    "label": "Z.ai",
+    "api_key_env": "ZAI_API_KEY",
+    "base_url_env": "ZAI_BASE_URL",
+    "default_model": "glm-5.1",
+    "default_base_url": "https://api.z.ai/api/coding/paas/v4",
+    "api_key_required": true,
+    "setup": {
+      "order": 17,
+      "label": "Z.ai (Coding platform)",
+      "key_placeholder": "api-key..."
+    }
+  },
+  {
+    "name": "modelscope",
+    "label": "ModelScope",
+    "api_key_env": "MODELSCOPE_API_KEY",
+    "base_url_env": "MODELSCOPE_BASE_URL",
+    "default_model": "Qwen/Qwen3.5-27B",
+    "default_base_url": "https://api-inference.modelscope.cn/v1",
+    "api_key_required": true,
+    "setup": {
+      "order": 5,
+      "key_placeholder": "api-key..."
+    },
+    "onboarding": {
+      "order": 8,
+      "description": "Alibaba's OpenAI-compatible MaaS platform"
+    },
+    "model_options": [
+      "Qwen/Qwen3.5-27B",
+      "Qwen/Qwen3.5-397B-A17B",
+      "Qwen/Qwen3-235B-A22B"
+    ]
+  },
+  {
+    "name": "ollama",
+    "label": "Ollama",
+    "api_key_env": null,
+    "base_url_env": "OLLAMA_BASE_URL",
+    "default_model": "qwen2.5:32b",
+    "default_base_url": "http://localhost:11434",
+    "api_key_required": false,
+    "setup": {
+      "order": 18,
+      "label": "Ollama (local, free)"
+    },
+    "onboarding": {
+      "order": 10,
+      "description": "local, free, no API key"
+    },
+    "model_options": [
+      "qwen2.5:32b",
+      "llama3.3:70b",
+      "deepseek-r1:14b"
+    ]
+  },
+  {
+    "name": "copilot",
+    "label": "GitHub Copilot SDK",
+    "api_key_env": "COPILOT_GITHUB_TOKEN",
+    "base_url_env": "COPILOT_BASE_URL",
+    "default_model": "claude-sonnet-5",
+    "default_base_url": "https://api.githubcopilot.com",
+    "api_key_required": false,
+    "auth_type": "gh_cli",
+    "login_command": "gh auth login",
+    "backend": "copilot",
+    "aliases": [
+      "github-copilot"
+    ]
+  },
+  {
+    "name": "claude-cli",
+    "label": "Claude Code CLI (local login)",
+    "api_key_env": null,
+    "base_url_env": "CLAUDE_CLI_BASE_URL",
+    "default_model": "claude-opus-5-5",
+    "default_base_url": "",
+    "api_key_required": false,
+    "auth_type": "claude_cli",
+    "login_command": "claude auth login",
+    "reasoning_efforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "backend": "claude_cli",
+    "automatic_model_list": true
+  }
+]
