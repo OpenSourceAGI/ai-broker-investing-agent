@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("investing-stocks", () => ({
+// Keep the real strategy exports and replace only the network fetch.
+vi.mock("investing-stocks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("investing-stocks")>()),
   yahooFinance: {
     getHistorical: vi.fn(),
   },
