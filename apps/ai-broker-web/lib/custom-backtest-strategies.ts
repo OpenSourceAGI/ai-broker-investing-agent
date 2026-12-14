@@ -10,6 +10,7 @@
 import { evaluateBbRsiBreakout } from 'investing-stocks'
 import { evaluateEmaCrossover } from 'investing-stocks'
 import { evaluateAevciStrategy } from 'investing-stocks'
+import { evaluateCapitulationZ } from 'investing-stocks'
 import { CUSTOM_TECHNICAL_STRATEGIES } from '@/lib/technical-strategies'
 
 export interface BacktestAsset {
@@ -79,10 +80,18 @@ function aevciActions(asset: BacktestAsset): number[] {
   )
 }
 
+/** Capitulation Z 3-day selloff dip buy. Long-only. */
+function capitulationZActions(asset: BacktestAsset): number[] {
+  return evaluateCapitulationZ(toBars(asset)).map((signal) =>
+    signal.action === 'BUY' ? 1 : signal.action === 'SELL' ? -1 : 0,
+  )
+}
+
 const ACTIONS_BY_ID: Record<string, (asset: BacktestAsset) => number[]> = {
   'ema-crossover': emaCrossoverActions,
   'bb-rsi-breakout': bbRsiBreakoutActions,
   'adaptive-efficiency-conviction': aevciActions,
+  'capitulation-z': capitulationZActions,
 }
 
 export const CUSTOM_BACKTEST_STRATEGIES: readonly CustomBacktestStrategy[] =
