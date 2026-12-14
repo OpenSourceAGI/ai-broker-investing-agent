@@ -84,6 +84,15 @@ describe("POST /api/backtest-technical with the real strategy library", () => {
       if (result.totalTrades >= 25 && result.trustScore !== null) {
         expect(result.trustReliable).toBe(true);
       }
+      expect(["ok", "no-trades", "no-freedom"]).toContain(result.timingReason);
+      expect(result.timingReason === "no-trades").toBe(result.totalTrades === 0);
+      if (result.timingReason === "ok") {
+        expect(Number.isFinite(result.timingSkill)).toBe(true);
+        expect(result.timingPValue).toBeGreaterThan(0);
+        expect(result.timingPValue).toBeLessThanOrEqual(1);
+      } else {
+        expect(result.timingSkill).toBeNull();
+      }
     }
   });
 
@@ -110,5 +119,13 @@ describe("POST /api/backtest-technical with the real strategy library", () => {
 
     expect(result.totalReturnPercent).toBeGreaterThan(0);
     expect(result.sharpeRatio).toBeGreaterThan(0);
+  });
+
+  it("gives Buy Hold no timing to judge, since one full-period trade fits only one way", async () => {
+    const response = await POST(request(["buy-hold"]) as never);
+    const [result] = (await response.json()).results;
+
+    expect(result.timingReason).toBe("no-freedom");
+    expect(result.timingSkill).toBeNull();
   });
 });

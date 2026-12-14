@@ -29,6 +29,7 @@ vi.mock("investing-stocks", () => ({
 }));
 
 import { yahooFinance } from "investing-stocks";
+import { computeTimingSkill } from "investing-prediction";
 import { POST } from "../route";
 // The package exports only `.` and `./fixtures/*`, so reach the golden file
 // through the `@/packages/` alias in vitest.config.ts.
@@ -318,5 +319,57 @@ describe("POST /api/backtest-technical enhanced capabilities", () => {
         reason: expect.stringContaining("advisory only"),
       },
     ]);
+  });
+});
+
+describe("POST /api/backtest-technical timing skill", () => {
+  const closes = Array.from({ length: 30 }, (_, i) => 100 + 5 * Math.sin(i / 3) + i * 0.2);
+  const bars = closes.map((close, i) => ({
+    date: new Date(Date.UTC(2024, 0, 2 + i)).toISOString().slice(0, 10),
+    open: close,
+    high: close + 1,
+    low: close - 1,
+    close,
+    volume: 100,
+  }));
+
+  beforeEach(() => {
+    mockGetHistorical.mockResolvedValue({ success: true, data: bars });
+  });
+
+  it("scores timing from the bars each trade filled on", async () => {
+    const actions = Array(30).fill(0);
+    actions[5] = 1;
+    actions[9] = -1;
+    actions[15] = 1; // still open at the end, so it closes on bar 29
+    mockStrategies[1].strategy.mockReturnValueOnce(actions);
+
+    const [result] = (await (await POST(request(["macd"]) as never)).json()).results;
+    const expected = computeTimingSkill(closes, [
+      { entryIndex: 5, exitIndex: 9 },
+      { entryIndex: 15, exitIndex: 29 },
+    ]);
+
+    expect(expected.reason).toBe("ok");
+    expect(result).toMatchObject({
+      totalTrades: 2,
+      timingSkill: expected.score,
+      timingPValue: expected.pValue,
+      timingEdgePercent: expected.edgePercent,
+      timingReason: "ok",
+    });
+  });
+
+  it("gives buy and hold no-freedom and a strategy with no fills no-trades", async () => {
+    mockStrategies[0].strategy.mockReturnValueOnce([1, ...Array(29).fill(0)]);
+    mockStrategies[1].strategy.mockReturnValueOnce(Array(30).fill(0));
+
+    const body = await (await POST(request(["buy-hold", "macd"]) as never)).json();
+    const byId = Object.fromEntries(
+      body.results.map((r: { strategyId: string }) => [r.strategyId, r]),
+    );
+
+    expect(byId["buy-hold"]).toMatchObject({ timingReason: "no-freedom", timingSkill: null, timingPValue: null });
+    expect(byId.macd).toMatchObject({ totalTrades: 0, timingReason: "no-trades", timingSkill: null });
   });
 });

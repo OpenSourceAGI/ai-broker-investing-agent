@@ -11,6 +11,9 @@ import { validateBacktestRequest } from '@/lib/backtest-request'
 import { CUSTOM_BACKTEST_STRATEGIES, type BacktestAsset } from '@/lib/custom-backtest-strategies'
 import {
   computeForecasterTrustScore,
+  computeTimingSkill,
+  type HeldInterval,
+  type TimingSkillReason,
   type TrustScoreReason,
 } from 'investing-prediction'
 import { registeredSources, type RegisteredSource } from 'investing-strategy-signals'
@@ -48,6 +51,12 @@ interface BacktestResult {
     trustScore: number | null
     trustReliable: boolean
     trustReason: TrustScoreReason
+    /** z-score of entry timing against random entries with the same hold lengths. */
+    timingSkill: number | null
+    timingPValue: number | null
+    /** How much more the trades compounded than the random entries, before costs. */
+    timingEdgePercent: number | null
+    timingReason: TimingSkillReason
     signals: TradeSignal[]
   }[]
   /** Selected ids that could not be backtested here, with the reason. */
@@ -139,6 +148,9 @@ function calculateMetrics(
   // Return of each closed trade, used as its R-multiple for the trust score.
   const tradeReturns: number[] = []
   const signals: TradeSignal[] = []
+  // Bar index of each filled entry and exit, for the timing-skill null.
+  const held: HeldInterval[] = []
+  let entryIndex = -1
   let lastBuyPrice = 0
   let lastBuyCost = 0
 
@@ -164,6 +176,7 @@ function calculateMetrics(
         cash -= (tradeValue + fee)
         lastBuyPrice = execPrice
         lastBuyCost = tradeValue + fee
+        entryIndex = i
         signals.push({
           date: date.toISOString(),
           time: Math.floor(date.getTime() / 1000),
@@ -196,6 +209,7 @@ function calculateMetrics(
         price: execPrice,
       })
 
+      held.push({ entryIndex, exitIndex: i })
       shares = 0
       lastBuyCost = 0
     }
@@ -228,6 +242,7 @@ function calculateMetrics(
       action: 'SELL',
       price: execPrice,
     })
+    held.push({ entryIndex, exitIndex: closingPrices.length - 1 })
     shares = 0
   }
 
@@ -245,6 +260,11 @@ function calculateMetrics(
   // long consistent record outranks a few lucky trades.
   const trust = computeForecasterTrustScore(tradeReturns, { minSampleSize: TRUST_MIN_TRADES })
 
+  // Trust rewards a rising stock's drift as edge. Timing skill compares the
+  // same trades with random entries that hold just as long, so drift and costs
+  // cancel and only the choice of entry bars is scored.
+  const timing = computeTimingSkill(closingPrices, held)
+
   return {
     finalValue,
     totalReturn,
@@ -258,6 +278,10 @@ function calculateMetrics(
     trustScore: trust.score,
     trustReliable: trust.reliable,
     trustReason: trust.reason,
+    timingSkill: timing.score,
+    timingPValue: timing.pValue,
+    timingEdgePercent: timing.edgePercent,
+    timingReason: timing.reason,
     signals,
   }
 }

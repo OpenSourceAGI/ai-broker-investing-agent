@@ -80,6 +80,10 @@ interface BacktestResult {
   trustScore: number | null
   trustReliable: boolean
   trustReason: string
+  timingSkill: number | null
+  timingPValue: number | null
+  timingEdgePercent: number | null
+  timingReason: string
   signals: TradeSignal[]
 }
 
@@ -129,6 +133,48 @@ function TrustScoreBadge({ result }: { result: BacktestResult }) {
       }
     >
       Trust: {score.toFixed(2)}{result.trustReliable ? '' : ' (low sample)'}
+    </Badge>
+  )
+}
+
+const TIMING_NA_TITLE: Record<string, string> = {
+  'no-trades': 'No trades, so there is no entry timing to judge',
+  'no-freedom': 'Random entries with the same hold lengths all earn the same here. Buy and hold lands here, because one trade that fills the whole period fits only one way',
+}
+
+function TimingSkillBadge({ result }: { result: BacktestResult }) {
+  const score = result.timingSkill
+  const p = result.timingPValue
+  if (score === null || score === undefined || p === null || p === undefined) {
+    return (
+      <Badge
+        variant="outline"
+        className="text-xs"
+        title={TIMING_NA_TITLE[result.timingReason] ?? 'Timing skill not computed'}
+      >
+        Timing: n/a
+      </Badge>
+    )
+  }
+  const tone = score > 0 && p <= 0.05
+    ? 'border-green-500 text-green-600 dark:text-green-400'
+    : score > 0
+      ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+      : 'border-red-500 text-red-600 dark:text-red-400'
+  const edge = result.timingEdgePercent ?? 0
+  return (
+    <Badge
+      variant="outline"
+      className={`text-xs ${tone}`}
+      title={
+        `Compares these trades with 1,000 random entry schedules that hold for the same lengths, from the first entry on. ` +
+        `Drift and costs cancel, so only the choice of entry days is scored. ` +
+        `Edge vs random: ${edge >= 0 ? '+' : ''}${edge.toFixed(2)}%. ` +
+        `p is the share of random schedules that did at least as well. ` +
+        `Across many strategies, about 1 in 20 reaches p 0.05 by luck.`
+      }
+    >
+      Timing: {score >= 0 ? '+' : ''}{score.toFixed(2)} (p {p < 0.001 ? '<0.001' : p.toFixed(3)})
     </Badge>
   )
 }
@@ -859,8 +905,9 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
                             Trades: {result.totalTrades} | Win Rate: {result.winRate.toFixed(1)}% |
                             {result.sharpeRatio !== undefined && result.sharpeRatio !== null && ` Sharpe: ${result.sharpeRatio.toFixed(2)} |`} Max DD: {result.maxDrawdown.toFixed(2)}%
                           </div>
-                          <div className="mt-1">
+                          <div className="mt-1 flex flex-wrap gap-1">
                             <TrustScoreBadge result={result} />
+                            <TimingSkillBadge result={result} />
                           </div>
                         </div>
                         <div className="text-right">
