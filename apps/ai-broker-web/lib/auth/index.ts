@@ -15,6 +15,7 @@ import { sendEmail, renderEmailLayout, renderEmailButton } from "../email/send-e
 import { env } from "../../env";
 import { serverEnv } from "../env/runtime";
 import { describeLogArg } from "./logger";
+import { buildTrustedOrigins } from "./trusted-origins";
 
 // Lazy Stripe client initialization to avoid build-time errors
 let _stripeClient: Stripe | null = null
@@ -231,7 +232,9 @@ export const auth = betterAuth({
       );
     },
   },
-  trustedOrigins: [appUrl],
+  // appUrl (NEXT_PUBLIC_APP_URL) plus cross-origin clients such as vibecopy.trade.
+  // There is no BETTER_AUTH_URL / allowedOrigins env — trustedOrigins is built here.
+  trustedOrigins: buildTrustedOrigins(appUrl),
   session: {
     expiresIn: 60 * 60 * 24 * 60, // 60 days
     updateAge: 60 * 60 * 24 * 3, // 1 day

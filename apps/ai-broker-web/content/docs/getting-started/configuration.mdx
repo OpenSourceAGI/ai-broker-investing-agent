@@ -100,7 +100,7 @@ is no third-party email provider.
 
 | Variable | Notes |
 | --- | --- |
-| `NEXT_PUBLIC_APP_URL` | Absolute origin, e.g. `https://autoinvestment.broker`. Used for OAuth callbacks, email links, and cron dispatch. |
+| `NEXT_PUBLIC_APP_URL` | Absolute origin, e.g. `https://autoinvestment.broker`. Used for OAuth callbacks, email links, cron dispatch, and better-auth `baseURL`. Extra CSRF-trusted origins (e.g. `https://vibecopy.trade`) live in code at `lib/auth/trusted-origins.ts`, not an env var. |
 | `NEXT_PUBLIC_APP_DOMAIN` | Bare domain, used for cookie scoping. |
 | `NODE_ENV` | `development` \| `test` \| `production`. Defaults to `development`. |
 
