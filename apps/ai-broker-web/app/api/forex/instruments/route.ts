@@ -11,7 +11,7 @@ import {
   getInstrumentsByCategory,
   searchInstruments,
   type AssetCategory,
-} from "investing/live-data/dukascopy-client";
+} from "investing-live-data";
 
 export const runtime = "nodejs";
 

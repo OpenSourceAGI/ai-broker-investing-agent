@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getRealTimeData,
   getInstrumentBySymbol,
-} from "investing/live-data/dukascopy-client";
+} from "investing-live-data";
 
 export const runtime = "nodejs";
 

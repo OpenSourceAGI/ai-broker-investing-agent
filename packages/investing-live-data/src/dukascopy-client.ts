@@ -83,6 +83,20 @@ export interface JsonItemTick {
 const TIMEFRAMES = new Set<string>(Object.keys(DukascopyTimeframe));
 const INSTRUMENTS = new Set<string>(Object.keys(DukascopyInstrument));
 
+/**
+ * Browser-like headers matching dukascopy-node's data-api defaults. Cloudflare
+ * Workers (and many serverless egress IPs) get an AWS WAF challenge when the
+ * default Workers User-Agent is sent; chart.dukascopy.com + a Chrome UA is
+ * accepted. Keep this in sync with dukascopy-node's DATA_API_* constants.
+ */
+export const DUKASCOPY_FETCH_HEADERS: Record<string, string> = {
+  accept: "application/json",
+  referer: "https://chart.dukascopy.com",
+  origin: "https://chart.dukascopy.com",
+  "user-agent":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36",
+};
+
 interface FetchRatesInput {
   instrument: string;
   from: Date;
@@ -91,6 +105,36 @@ interface FetchRatesInput {
   priceType: PriceType;
   volumes: boolean;
   format: FormatType;
+}
+
+/**
+ * Fetch one Dukascopy candle URL without dukascopy-node's headless WAF
+ * recovery. Production runs on Cloudflare Workers / Node without Chrome;
+ * BufferFetcher's default wafMode "auto" would otherwise try playwright-core
+ * on a challenge and fail every real-time call (logged as
+ * "Dukascopy real-time data error", stack through fetchBuffer / Promise.all).
+ */
+export async function fetchDukascopyBuffer(url: string): Promise<Buffer> {
+  const response = await fetch(url, {
+    headers: DUKASCOPY_FETCH_HEADERS,
+    redirect: "error",
+  });
+  const wafAction = (response.headers.get("x-amzn-waf-action") || "").toLowerCase();
+  if (wafAction === "challenge" || wafAction === "captcha") {
+    // Drain the body so the connection can close cleanly on Workers.
+    await response.arrayBuffer().catch(() => undefined);
+    throw new Error(`Dukascopy WAF ${wafAction} for ${url}`);
+  }
+  if (response.status !== 200) {
+    await response.arrayBuffer().catch(() => undefined);
+    throw new Error(`Dukascopy request failed with status ${response.status} for ${url}`);
+  }
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+  if (!contentType.includes("application/json")) {
+    await response.arrayBuffer().catch(() => undefined);
+    throw new Error(`Expected Dukascopy JSON for ${url}`);
+  }
+  return Buffer.from(await response.arrayBuffer());
 }
 
 function toValidDate(value: Date | string | number, label: string): Date {
@@ -157,9 +201,33 @@ async function fetchRates(input: FetchRatesInput): Promise<any> {
     retryCount: defaultConfig.retryCount,
     pauseBetweenRetriesMs: defaultConfig.pauseBetweenRetriesMs,
     retryOnEmpty: defaultConfig.retryOnEmpty,
-    failAfterRetryCount: defaultConfig.failAfterRetryCount,
+    // One bad URL must not reject the whole Promise.all batch inside
+    // BufferFetcher.fetchBatch — callers already tolerate empty candles.
+    failAfterRetryCount: false,
+    // Never launch playwright for WAF recovery on Workers / serverless.
+    wafMode: "off",
+    // BufferFetcher.fetchBatch uses Promise.all; a thrown fetcherFn rejects
+    // the whole batch. Return an empty buffer so other URLs can still succeed.
+    fetcherFn: async (url: string) => {
+      try {
+        return await fetchDukascopyBuffer(url);
+      } catch (error: any) {
+        console.warn(
+          "Dukascopy buffer fetch failed:",
+          error?.message || error,
+        );
+        return Buffer.alloc(0);
+      }
+    },
   });
   const bufferObjects = await fetcher.fetch(urls);
+
+  // Soft per-URL failures yield empty buffers that fetch() drops. If every
+  // URL failed (WAF challenge, 403, network), surface that to callers as an
+  // error instead of a successful empty candle list.
+  if (urls.length > 0 && bufferObjects.length === 0) {
+    throw new Error("Dukascopy returned no candle data");
+  }
 
   const processed = processData({
     instrument,
@@ -217,7 +285,12 @@ export async function getHistoricalData(config: DukascopyConfig) {
     });
     return { success: true, data };
   } catch (error: any) {
-    console.error("Dukascopy historical data error:", error);
+    // Handled failure — warn so monitors do not treat upstream Dukascopy
+    // outages as uncaught production exceptions.
+    console.warn(
+      "Dukascopy historical data unavailable:",
+      error?.message || error,
+    );
     return {
       success: false,
       error: error?.message || "Failed to fetch historical data",
@@ -253,7 +326,12 @@ export async function getRealTimeData(config: RealTimeConfig) {
 
     return { success: true, data };
   } catch (error: any) {
-    console.error("Dukascopy real-time data error:", error);
+    // Handled failure — warn so monitors do not treat upstream Dukascopy
+    // outages as uncaught production exceptions.
+    console.warn(
+      "Dukascopy real-time data unavailable:",
+      error?.message || error,
+    );
     return {
       success: false,
       error: error?.message || "Failed to fetch real-time data",

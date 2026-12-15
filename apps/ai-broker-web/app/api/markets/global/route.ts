@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRealTimeData, getHistoricalData } from "investing/live-data/dukascopy-client";
+import { getRealTimeData, getHistoricalData } from "investing-live-data";
 import { db } from "@/lib/db";
 import { dukascopyIndexCache } from "investing-db";
 import { eq } from "drizzle-orm";
@@ -34,10 +34,56 @@ const GLOBAL_INDICES = [
   { symbol: "sgdidxsgd", name: "STI", country: "Singapore", countryCode: "SG" },
 ];
 
+type CachedIndex = {
+  id: string;
+  name: string;
+  country: string;
+  countryCode: string;
+  price: number;
+  dailyChange: number;
+  dailyChangePercent: number;
+  chartData: number[];
+  volume: number;
+  monthlyChangePercent: number;
+  yearlyChangePercent: number;
+};
+
+function rowToCachedIndex(data: {
+  symbol: string;
+  name: string;
+  country: string;
+  countryCode: string;
+  price: number;
+  dailyChange: number;
+  dailyChangePercent: number;
+  chartData: string;
+  volume: number | null;
+  monthlyChangePercent: number | null;
+  yearlyChangePercent: number | null;
+}): CachedIndex {
+  return {
+    id: data.symbol,
+    name: data.name,
+    country: data.country,
+    countryCode: data.countryCode,
+    price: data.price,
+    dailyChange: data.dailyChange,
+    dailyChangePercent: data.dailyChangePercent,
+    chartData: JSON.parse(data.chartData),
+    volume: data.volume || 0,
+    monthlyChangePercent: data.monthlyChangePercent || 0,
+    yearlyChangePercent: data.yearlyChangePercent || 0,
+  };
+}
+
 /**
- * Fetch index data from cache if fresh
+ * Fetch index data from cache. Fresh rows win; when `allowStale` is set, any
+ * cached row is returned so a Dukascopy outage does not blank the markets UI.
  */
-async function getCachedIndexData(symbol: string) {
+async function getCachedIndexData(
+  symbol: string,
+  { allowStale = false }: { allowStale?: boolean } = {},
+): Promise<CachedIndex | null> {
   try {
     const cached = await db.select().from(dukascopyIndexCache).where(eq(dukascopyIndexCache.symbol, symbol)).limit(1);
 
@@ -48,27 +94,15 @@ async function getCachedIndexData(symbol: string) {
     const data = cached[0];
     const now = Date.now();
     const lastFetched = data.lastFetched.getTime();
+    const isFresh = now - lastFetched < CACHE_TTL;
 
-    // Check if cache is fresh (less than TTL)
-    if (now - lastFetched < CACHE_TTL) {
-      return {
-        id: data.symbol,
-        name: data.name,
-        country: data.country,
-        countryCode: data.countryCode,
-        price: data.price,
-        dailyChange: data.dailyChange,
-        dailyChangePercent: data.dailyChangePercent,
-        chartData: JSON.parse(data.chartData),
-        volume: data.volume || 0,
-        monthlyChangePercent: data.monthlyChangePercent || 0,
-        yearlyChangePercent: data.yearlyChangePercent || 0,
-      };
+    if (isFresh || allowStale) {
+      return rowToCachedIndex(data);
     }
 
     return null;
   } catch (error) {
-    console.error(`Error reading cache for ${symbol}:`, error);
+    console.warn(`Error reading cache for ${symbol}:`, error);
     return null;
   }
 }
@@ -76,7 +110,7 @@ async function getCachedIndexData(symbol: string) {
 /**
  * Save index data to cache
  */
-async function saveIndexToCache(indexData: any) {
+async function saveIndexToCache(indexData: CachedIndex) {
   try {
     const now = new Date();
     await db.insert(dukascopyIndexCache).values({
@@ -112,130 +146,143 @@ async function saveIndexToCache(indexData: any) {
       },
     });
   } catch (error) {
-    console.error(`Error saving cache for ${indexData.id}:`, error);
+    console.warn(`Error saving cache for ${indexData.id}:`, error);
   }
+}
+
+async function fetchFreshIndex(
+  index: (typeof GLOBAL_INDICES)[number],
+  now: Date,
+  oneMonthAgo: Date,
+  oneYearAgo: Date,
+): Promise<CachedIndex | null> {
+  const realtimeResult = await getRealTimeData({
+    instrument: index.symbol,
+    timeframe: "m15",
+    last: 20,
+  });
+
+  if (
+    !realtimeResult.success ||
+    !realtimeResult.data ||
+    !Array.isArray(realtimeResult.data) ||
+    realtimeResult.data.length === 0
+  ) {
+    return null;
+  }
+
+  const realtimeData = realtimeResult.data as any[];
+  const latestCandle = realtimeData[realtimeData.length - 1];
+  const currentPrice = latestCandle.close;
+
+  const previousPrice = realtimeData[0].open;
+  const dailyChange = currentPrice - previousPrice;
+  const dailyChangePercent = (dailyChange / previousPrice) * 100;
+  const chartData = realtimeData.map((candle: any) => candle.close);
+
+  let monthlyChangePercent = 0;
+  try {
+    const monthlyResult = await getHistoricalData({
+      instrument: index.symbol,
+      dates: { from: oneMonthAgo, to: now },
+      timeframe: "d1",
+    });
+
+    if (
+      monthlyResult.success &&
+      monthlyResult.data &&
+      Array.isArray(monthlyResult.data) &&
+      monthlyResult.data.length > 0
+    ) {
+      const monthlyData = monthlyResult.data as any[];
+      const monthAgoPrice = monthlyData[0].open;
+      monthlyChangePercent = ((currentPrice - monthAgoPrice) / monthAgoPrice) * 100;
+    }
+  } catch {
+    // Optional enrichment — keep the index without monthly change.
+  }
+
+  let yearlyChangePercent = 0;
+  try {
+    const yearlyResult = await getHistoricalData({
+      instrument: index.symbol,
+      dates: { from: oneYearAgo, to: now },
+      timeframe: "d1",
+    });
+
+    if (
+      yearlyResult.success &&
+      yearlyResult.data &&
+      Array.isArray(yearlyResult.data) &&
+      yearlyResult.data.length > 0
+    ) {
+      const yearlyData = yearlyResult.data as any[];
+      const yearAgoPrice = yearlyData[0].open;
+      yearlyChangePercent = ((currentPrice - yearAgoPrice) / yearAgoPrice) * 100;
+    }
+  } catch {
+    // Optional enrichment — keep the index without yearly change.
+  }
+
+  const indexData: CachedIndex = {
+    id: index.symbol,
+    name: index.name,
+    country: index.country,
+    countryCode: index.countryCode,
+    price: currentPrice,
+    dailyChange,
+    dailyChangePercent,
+    chartData,
+    volume: latestCandle.volume || 0,
+    monthlyChangePercent,
+    yearlyChangePercent,
+  };
+
+  await saveIndexToCache(indexData);
+  return indexData;
 }
 
 /**
  * GET /api/markets/global
- * Fetch real-time global market indices data from Dukascopy with database caching
+ * Fetch real-time global market indices data from Dukascopy with database caching.
+ * A Dukascopy failure must never 500 the whole endpoint — serve stale cache or omit
+ * the index instead.
  */
-export async function GET(request: NextRequest) {
-  try {
-    const now = new Date();
-    const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const oneYearAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+export async function GET(_request: NextRequest) {
+  const now = new Date();
+  const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const oneYearAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
 
-    const results = await Promise.all(
-      GLOBAL_INDICES.map(async (index) => {
-        try {
-          // Check cache first
-          const cachedData = await getCachedIndexData(index.symbol);
-          if (cachedData) {
-            console.log(`Using cached data for ${index.symbol}`);
-            return cachedData;
-          }
+  // allSettled so one unexpected throw cannot reject the whole markets payload.
+  const settled = await Promise.allSettled(
+    GLOBAL_INDICES.map(async (index) => {
+      const cachedData = await getCachedIndexData(index.symbol);
+      if (cachedData) {
+        return cachedData;
+      }
 
-          console.log(`Fetching fresh data for ${index.symbol}`);
-
-          // Get real-time data for chart and current price
-          const realtimeResult = await getRealTimeData({
-            instrument: index.symbol,
-            timeframe: "m15",
-            last: 20,
-          });
-
-          if (!realtimeResult.success || !realtimeResult.data || !Array.isArray(realtimeResult.data) || realtimeResult.data.length === 0) {
-            return null;
-          }
-
-          const realtimeData = realtimeResult.data as any[];
-          const latestCandle = realtimeData[realtimeData.length - 1];
-          const currentPrice = latestCandle.close;
-
-          // Calculate daily change from real-time data
-          const previousPrice = realtimeData[0].open;
-          const dailyChange = currentPrice - previousPrice;
-          const dailyChangePercent = (dailyChange / previousPrice) * 100;
-
-          // Extract chart data (close prices)
-          const chartData = realtimeData.map((candle: any) => candle.close);
-
-          // Fetch historical data for monthly change (daily candles, last 30 days)
-          let monthlyChangePercent = 0;
-          try {
-            const monthlyResult = await getHistoricalData({
-              instrument: index.symbol,
-              dates: { from: oneMonthAgo, to: now },
-              timeframe: "d1",
-            });
-
-            if (monthlyResult.success && monthlyResult.data && Array.isArray(monthlyResult.data) && monthlyResult.data.length > 0) {
-              const monthlyData = monthlyResult.data as any[];
-              const monthAgoPrice = monthlyData[0].open;
-              monthlyChangePercent = ((currentPrice - monthAgoPrice) / monthAgoPrice) * 100;
-            }
-          } catch (e) {
-            // Silent fail for monthly data
-          }
-
-          // Fetch historical data for yearly change (daily candles, last 365 days)
-          let yearlyChangePercent = 0;
-          try {
-            const yearlyResult = await getHistoricalData({
-              instrument: index.symbol,
-              dates: { from: oneYearAgo, to: now },
-              timeframe: "d1",
-            });
-
-            if (yearlyResult.success && yearlyResult.data && Array.isArray(yearlyResult.data) && yearlyResult.data.length > 0) {
-              const yearlyData = yearlyResult.data as any[];
-              const yearAgoPrice = yearlyData[0].open;
-              yearlyChangePercent = ((currentPrice - yearAgoPrice) / yearAgoPrice) * 100;
-            }
-          } catch (e) {
-            // Silent fail for yearly data
-          }
-
-          const indexData = {
-            id: index.symbol,
-            name: index.name,
-            country: index.country,
-            countryCode: index.countryCode,
-            price: currentPrice,
-            dailyChange: dailyChange,
-            dailyChangePercent: dailyChangePercent,
-            chartData: chartData,
-            volume: latestCandle.volume || 0,
-            monthlyChangePercent: monthlyChangePercent,
-            yearlyChangePercent: yearlyChangePercent,
-          };
-
-          // Save to cache
-          await saveIndexToCache(indexData);
-
-          return indexData;
-        } catch (error) {
-          console.error(`Error fetching ${index.symbol}:`, error);
-          return null;
+      try {
+        const fresh = await fetchFreshIndex(index, now, oneMonthAgo, oneYearAgo);
+        if (fresh) {
+          return fresh;
         }
-      })
-    );
+      } catch (error) {
+        console.warn(`Error fetching ${index.symbol}:`, error);
+      }
 
-    // Filter out indices with no data (null results)
-    const validResults = results.filter((r): r is NonNullable<typeof r> => r !== null && r.price > 0);
+      // Prefer a stale row over dropping the index when Dukascopy is down.
+      return getCachedIndexData(index.symbol, { allowStale: true });
+    }),
+  );
 
-    return NextResponse.json({
-      success: true,
-      data: validResults,
-      timestamp: new Date().toISOString(),
-      cached: validResults.length > 0,
-    });
-  } catch (error: any) {
-    console.error("Global markets API error:", error);
-    return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch global markets data" },
-      { status: 500 }
-    );
-  }
+  const validResults = settled
+    .map((result) => (result.status === "fulfilled" ? result.value : null))
+    .filter((r): r is CachedIndex => r !== null && r.price > 0);
+
+  return NextResponse.json({
+    success: true,
+    data: validResults,
+    timestamp: new Date().toISOString(),
+    cached: validResults.length > 0,
+  });
 }
