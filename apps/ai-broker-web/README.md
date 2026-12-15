@@ -115,7 +115,7 @@ markets pages. Add keys to switch features on.
 
 | Variable | Enables | Where to get it |
 | --- | --- | --- |
-| `NEXT_PUBLIC_APP_URL` | Absolute URLs in emails, OAuth callbacks, and the cron dispatcher's origin. | Your own deployed origin, e.g. `http://localhost:3000` in development. |
+| `NEXT_PUBLIC_APP_URL` | Absolute URLs in emails, OAuth callbacks, the cron dispatcher's origin, and better-auth `baseURL` / primary `trustedOrigins` entry. Extra origins (vibecopy.trade) are listed in `lib/auth/trusted-origins.ts`. | Your own deployed origin, e.g. `http://localhost:3000` in development. |
 | `NEXT_PUBLIC_APP_DOMAIN` | Cookie domain and canonical links. | Same as above. |
 | `NEXT_PUBLIC_APP_NAME` / `NEXT_PUBLIC_APP_EMAIL` | Branding in the UI and in outbound mail. | Your own values. |
 

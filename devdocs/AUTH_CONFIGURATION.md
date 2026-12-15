@@ -34,9 +34,17 @@ wrangler secret put STRIPE_WEBHOOK_SECRET
 wrangler secret list   # confirm
 ```
 
-`NEXT_PUBLIC_APP_URL` is a plain `var` in `wrangler.jsonc`. It is what
-better-auth uses for `baseURL`, `trustedOrigins`, and the SIWE domain, so the
-Google OAuth redirect URI registered in Google Cloud Console must be
+`NEXT_PUBLIC_APP_URL` is a plain `var` in `wrangler.jsonc` (or the dashboard
+with `keep_vars`). There is no separate `BETTER_AUTH_URL` / `allowedOrigins`
+env — better-auth's `baseURL` and SIWE domain come from
+`NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_APP_DOMAIN`, and `trustedOrigins` is
+built in `lib/auth/trusted-origins.ts` as that app URL plus known
+cross-origin clients (`https://vibecopy.trade` and
+`https://www.vibecopy.trade`). Without those extras, a browser on
+vibecopy.trade that POSTs `/api/auth/sign-in/social` gets
+`Invalid origin: https://vibecopy.trade` in the Worker log.
+
+The Google OAuth redirect URI registered in Google Cloud Console must be
 `https://autoinvestment.broker/api/auth/callback/google`.
 
 ## 2. Migrations must be applied to the remote D1 database
