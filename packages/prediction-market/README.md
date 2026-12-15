@@ -37,6 +37,13 @@ bunx turbo run build --filter=prediction-market
 bunx turbo run test --filter=prediction-market
 ```
 
+## Related open-source resources
+
+Broader TypeScript / MetaMask prediction-market prior art (full-stack dApps,
+SDKs, collections, caveats):
+
+[`devdocs/typescript-prediction-market-resources.md`](../../devdocs/typescript-prediction-market-resources.md)
+
 ## License
 
 Kuest Modified MIT + Commons Clause. Production deployments must keep authentic

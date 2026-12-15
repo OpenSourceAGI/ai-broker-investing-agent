@@ -79,6 +79,14 @@ positions, batch LLM calls, gate on liquidity, and normalize venue APIs. Its
 about to invent one of those wheels. Do not edit it, import from it, lint it, or
 wire it into the build.
 
+## Prior art: open-source TypeScript prediction markets
+
+Curated full-stack dApps, SDKs, and discovery links (Kuest, Circle Arc + UMA,
+dr-manhattan-ts, Augur, MetaMask/wagmi patterns), plus license / audit /
+regulation caveats:
+
+[`devdocs/typescript-prediction-market-resources.md`](../../../devdocs/typescript-prediction-market-resources.md)
+
 ## Disclosure
 
 This is research tooling, not investment advice, and the published docs say so

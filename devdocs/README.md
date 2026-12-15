@@ -41,6 +41,9 @@ served at <https://docs.autoinvestment.broker/>.
   algorithm, shared approval flow, development history and reproduction.
 - [Momentum replay PR description](./prediction-markets-agent-pr-description.md) —
   scope, verification and limitations.
+- [TypeScript prediction-market / MetaMask resources](./typescript-prediction-market-resources.md) —
+  curated open-source full-stack dApps, SDKs, and collections; where to start;
+  license / audit / regulation caveats.
 
 - [Implementation summary](./IMPLEMENTATION_SUMMARY.md) — Polymarket data sync
   with holders.

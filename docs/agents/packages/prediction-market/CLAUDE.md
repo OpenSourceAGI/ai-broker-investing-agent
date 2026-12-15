@@ -37,3 +37,10 @@ bunx turbo run test --filter=prediction-market
 
 Packages are consumed from built `dist/` (or via the app's source aliases in
 `vite.config.ts` / `tsconfig.json`). Rebuild after package edits.
+
+## Related
+
+Open-source TypeScript prediction-market / MetaMask resources (where to start,
+SDKs, license/audit caveats):
+
+[`devdocs/typescript-prediction-market-resources.md`](../../../devdocs/typescript-prediction-market-resources.md)

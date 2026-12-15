@@ -49,3 +49,9 @@ The wallet ships as the `crypto-wallet` workspace package (ported from
 UI it provides wallet-aware LangChain tools for agents (`getWalletAwareTools`)
 and a client for the Ethereum MCP server. See
 [Workspace Packages](/docs/reference/packages#crypto-wallet).
+
+For open-source TypeScript prediction-market dApps and SDKs that typically pair
+with MetaMask / wagmi (and the license / audit caveats), see the engineering
+note
+[typescript-prediction-market-resources.md](https://github.com/OpenSourceAGI/ai-broker-investing-agent/blob/master/devdocs/typescript-prediction-market-resources.md)
+in the repository `devdocs/`.
