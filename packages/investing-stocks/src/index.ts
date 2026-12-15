@@ -15,5 +15,6 @@ export * from './unified-quote-service';
 export * from './strategies/ema-crossover';
 export * from './strategies/bb-rsi-breakout';
 export * from './strategies/adaptive-efficiency-conviction';
+export * from './strategies/capitulation-z';
 export * from './quote-cache-service';
 export * from './finnhub-utils';

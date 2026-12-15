@@ -174,6 +174,12 @@ export const CUSTOM_TECHNICAL_STRATEGIES = [
     description:
       "Novel causal indicator that weights volatility-normalized price drift by directional path efficiency, adapts smoothing speed to market chop, and exits via conviction reversal or 2.5x ATR trailing stop.",
   },
+  {
+    id: "capitulation-z",
+    name: "Capitulation Z (3-day selloff)",
+    description:
+      "Long-only dip buy. Scores the last 3 days' log return in units of the prior 20 days' volatility, buys when that z crosses below -2 with price above its 200-day average, and sells once z recovers to +0.5 or after 8 bars.",
+  },
 ] as const satisfies readonly TechnicalStrategyDefinition[];
 
 /** Every strategy the Algo Strategies tab can backtest. */
