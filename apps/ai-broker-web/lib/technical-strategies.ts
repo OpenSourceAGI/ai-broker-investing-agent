@@ -176,9 +176,9 @@ export const CUSTOM_TECHNICAL_STRATEGIES = [
   },
   {
     id: "capitulation-z",
-    name: "Capitulation Z (3-day selloff)",
+    name: "Capitulation Z (experimental)",
     description:
-      "Long-only dip buy. Scores the last 3 days' log return in units of the prior 20 days' volatility, buys when that z crosses below -2 with price above its 200-day average, and sells once z recovers to +0.5 or after 8 bars.",
+      "Long-only dip buy. Scores the last 3 days' log return in units of the prior 20 days' volatility, buys when that z crosses below -2 with price above its 200-day average, and sells once z recovers to +0.5 or after 8 bars. Experimental: it showed no edge after costs on a 10-symbol 2010-2021 holdout (PR #241).",
   },
 ] as const satisfies readonly TechnicalStrategyDefinition[];
 
