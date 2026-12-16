@@ -57,6 +57,7 @@ import {
 } from "@/components/ui/pagination"
 import { setStateInURL } from "@/lib/utils"
 import { readJson } from "@/lib/api/read-json"
+import { MAX_FEE_BPS, MAX_SLIPPAGE_BPS } from "@/lib/backtest-request"
 
 interface TradeSignal {
   date: string
@@ -171,7 +172,8 @@ function TimingSkillBadge({ result }: { result: BacktestResult }) {
         `Drift and costs cancel, so only the choice of entry days is scored. ` +
         `Edge vs random: ${edge >= 0 ? '+' : ''}${edge.toFixed(2)}%. ` +
         `p is the share of random schedules that did at least as well. ` +
-        `Across many strategies, about 1 in 20 reaches p 0.05 by luck.`
+        `Across many strategies, about 1 in 20 reaches p 0.05 by luck. ` +
+        `A significant score means the entries beat random timing, not that the strategy beats buy and hold or is worth trading.`
       }
     >
       Timing: {score >= 0 ? '+' : ''}{score.toFixed(2)} (p {p < 0.001 ? '<0.001' : p.toFixed(3)})
@@ -207,6 +209,11 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
     startDate: '2022-01-01',
     endDate: '2024-12-01',
     initialCapital: 100000,
+    // Per-side costs in basis points, the same defaults the route's evaluation used.
+    // Timing skill assumes costs cancel against the null, so the return shown next
+    // to it should not assume free trading.
+    feeBps: 5,
+    slippageBps: 5,
   })
   const [selectedStrategies, setSelectedStrategies] = useState<string[]>([])
   const [backtestResults, setBacktestResults] = useState<BacktestResult[]>([])
@@ -372,6 +379,15 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
       setBacktestError('Initial capital must be a positive number')
       return
     }
+    for (const [label, value, max] of [
+      ['Fee', backtestParams.feeBps, MAX_FEE_BPS],
+      ['Slippage', backtestParams.slippageBps, MAX_SLIPPAGE_BPS],
+    ] as const) {
+      if (!Number.isFinite(value) || value < 0 || value > max) {
+        setBacktestError(`${label} must be between 0 and ${max} bps`)
+        return
+      }
+    }
 
     setIsBacktesting(true)
     setBacktestError(null)
@@ -389,6 +405,8 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
           startDate: backtestParams.startDate,
           endDate: backtestParams.endDate,
           initialCapital: backtestParams.initialCapital,
+          feeBps: backtestParams.feeBps,
+          slippageBps: backtestParams.slippageBps,
           strategyIds: selectedStrategies,
         }),
       })
@@ -768,7 +786,7 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
           <Card className="p-6">
             {/* Backtest Controls */}
             <div className="space-y-6">
-              <div className="grid gap-4 md:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 {/* Note: Symbol is global now, but kept display consistent with previous design if needed, 
                             though simpler to just use the global selectedStock for backtest params too. */}
                 <div>
@@ -796,6 +814,30 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
                     type="number"
                     value={backtestParams.initialCapital}
                     onChange={(e) => setBacktestParams({ ...backtestParams, initialCapital: parseInt(e.target.value) })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="feeBps">Fee (bps per side)</Label>
+                  <Input
+                    id="feeBps"
+                    type="number"
+                    min={0}
+                    max={MAX_FEE_BPS}
+                    step={0.5}
+                    value={backtestParams.feeBps}
+                    onChange={(e) => setBacktestParams({ ...backtestParams, feeBps: parseFloat(e.target.value) })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="slippageBps">Slippage (bps per side)</Label>
+                  <Input
+                    id="slippageBps"
+                    type="number"
+                    min={0}
+                    max={MAX_SLIPPAGE_BPS}
+                    step={0.5}
+                    value={backtestParams.slippageBps}
+                    onChange={(e) => setBacktestParams({ ...backtestParams, slippageBps: parseFloat(e.target.value) })}
                   />
                 </div>
               </div>
@@ -875,7 +917,7 @@ export function StrategiesTab({ symbol: symbolProp }: StrategiesTabProps = {}) {
                 <div className="border rounded-lg p-4">
                   <h3 className="font-semibold mb-4">Backtest Results - {selectedStock}</h3>
                   <div className="text-sm text-muted-foreground mb-4">
-                    Period: {backtestParams.startDate} to {backtestParams.endDate} | Initial Capital: ${backtestParams.initialCapital.toLocaleString()}
+                    Period: {backtestParams.startDate} to {backtestParams.endDate} | Initial Capital: ${backtestParams.initialCapital.toLocaleString()} | Costs: {backtestParams.feeBps} bps fee + {backtestParams.slippageBps} bps slippage per side
                     <br />
                     <span className="italic">Click on a strategy below to display buy/sell indicators on the chart above</span>
                     {selectedBacktestSignals.length > 0 && (
