@@ -1,35 +1,60 @@
+<!-- template-git-repo:badges:start -->
+<p align="center">
+    <a href="https://docs.autoinvestment.broker/"><img src="https://img.shields.io/badge/Docs-blue?logo=ReadTheDocs&logoColor=white" alt="Documentation" /></a>
+    <a href="https://codecov.io/gh/OpenSourceAGI/ai-broker-investing-agent"><img src="https://codecov.io/gh/OpenSourceAGI/ai-broker-investing-agent/graph/badge.svg" alt="Coverage" /></a>
+    <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/actions/workflows/test.yml"><img src="https://github.com/OpenSourceAGI/ai-broker-investing-agent/actions/workflows/test.yml/badge.svg?branch=master" alt="CI status" /></a>
+    <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/blob/master/LICENSE.md"><img src="https://img.shields.io/badge/license-PROSPER-blue" alt="PROSPER license" /></a>
+    <br />
+    <img src="https://img.shields.io/badge/npm-private%20workspace-lightgrey" alt="Private workspace package" />
+    <br />
+    <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/stargazers"><img src="https://img.shields.io/github/stars/OpenSourceAGI/ai-broker-investing-agent" alt="GitHub Stars" /></a>
+    <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/issues"><img src="https://img.shields.io/github/issues/OpenSourceAGI/ai-broker-investing-agent?logo=github" alt="GitHub Issues" /></a>
+    <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/pulls"><img src="https://img.shields.io/github/issues-pr/OpenSourceAGI/ai-broker-investing-agent?logo=github&label=PRs" alt="Open Pull Requests" /></a>
+    <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/pulls?q=is%3Apr+is%3Aclosed"><img src="https://img.shields.io/github/issues-pr-closed/OpenSourceAGI/ai-broker-investing-agent?logo=github&label=PRs%20merged&color=8957e5" alt="Merged Pull Requests" /></a>
+    <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/discussions"><img src="https://img.shields.io/github/discussions/OpenSourceAGI/ai-broker-investing-agent" alt="GitHub Discussions" /></a>
+    <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/commits/master/"><img src="https://img.shields.io/github/last-commit/OpenSourceAGI/ai-broker-investing-agent/master.svg" alt="GitHub last commit" /></a>
+    <br />
+    <a href="https://stackblitz.com/github/OpenSourceAGI/ai-broker-investing-agent/tree/master/packages/crypto-wallet"><img height="20px" src="https://developer.stackblitz.com/img/open_in_stackblitz.svg" alt="Open in StackBlitz" /></a>
+    <img src="https://img.shields.io/badge/Bun-14151A?logo=bun&logoColor=white" alt="Bun" /> <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript" /> <img src="https://img.shields.io/badge/React-20232A?logo=react&logoColor=white" alt="React" /> <img src="https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white" alt="Vitest" />
+</p>
+<!-- template-git-repo:badges:end -->
+
 # crypto-wallet
 
-The crypto wallet from [vtempest/crypto-wallet-ai](https://github.com/vtempest/crypto-wallet-ai),
-packaged for the AI Broker monorepo: its wallet UI component, its Ethereum API
-(wallet-aware LangChain tools, generic Ethereum query tools, the Ethereum MCP
-client) and all of its documentation.
+Crypto wallet package for AI Broker: **wallet UI**, wallet-aware **Ethereum LangChain tools**, send helpers, Privy embedded wallet, and an Ethereum **MCP client**. Ported from [vtempest/crypto-wallet-ai](https://github.com/vtempest/crypto-wallet-ai).
 
-In the app it powers the **Crypto Wallet** sidebar page (`/wallet`), which
-offers two wallets:
+This package lives in the [AI Broker Investing Agent](https://github.com/OpenSourceAGI/ai-broker-investing-agent) Bun + Turborepo monorepo. Prefer `bun` over npm/yarn. Consumers use the built `dist/` — rebuild after local edits (`bunx turbo run build --filter=<package>`).
 
-- **In-app wallet** ([Privy](https://docs.privy.io) embedded wallet): log in
-  with email or a social account, get an Ethereum wallet created for you, see
-  its address and balance, send the native asset, and export the key. Needs
-  `PRIVY_APP_ID` (read at request time through `GET /api/wallet/config`).
-- **Your own wallet**: MetaMask or any injected wallet, linked through the
-  app's existing Sign-In with Ethereum (better-auth `siwe` plugin, table
-  `wallet_addresses`) and listed by `GET /api/wallet/info`.
+In the app it powers `/wallet`:
+
+- **In-app wallet** (Privy embedded): email/social login, address/balance, send, export key — needs `PRIVY_APP_ID` via `GET /api/wallet/config`
+- **Your own wallet**: MetaMask / injected wallet via Sign-In with Ethereum (better-auth `siwe`, `wallet_addresses` table)
 
 ## Entry points
 
 | Import | What | Runs on |
 | --- | --- | --- |
-| `crypto-wallet` | Everything below plus `getWalletAwareTools`, `generateEthereumTools` / `generateCommonEthereumTools` / `generateWalletTools` / `generateBlockchainQueryTools`, `EthereumMCPClient`, `toolConfigs` | Server (viem, LangChain) |
-| `crypto-wallet/wallet` | `summarizeWallets`, `chainName`, `shortenAddress`, `explorerAddressUrl`, `CHAIN_NAMES`, `WalletInfoData` | Anywhere, no dependencies |
-| `crypto-wallet/send` | `validateSend` (form input to a wei transfer), `parseChainId` | Anywhere (viem utils only) |
-| `crypto-wallet/components` | `<WalletInfo variant="card" \| "floating" />` | Client (`'use client'`) |
-| `crypto-wallet/privy` | `<PrivyWalletProvider appId>`, `<EmbeddedWallet />` | Client; pulls in `@privy-io/react-auth`, so load it lazily |
+| `crypto-wallet` | Server tools + MCP client + send helpers | Server (viem, LangChain) |
+| `crypto-wallet/wallet` | `summarizeWallets`, `chainName`, `shortenAddress`, explorer helpers | Anywhere |
+| `crypto-wallet/send` | `validateSend`, `parseChainId` | Anywhere (viem utils) |
+| `crypto-wallet/components` | `<WalletInfo />` | Client (`'use client'`) |
+| `crypto-wallet/privy` | `<PrivyWalletProvider>`, `<EmbeddedWallet />` | Client (lazy-load; pulls `@privy-io/react-auth`) |
 
-`ai-broker-web` consumes the package from TypeScript source (aliases in its
-`vite.config.ts`, `vitest.config.ts` and `tsconfig.json`), like `investing`, so
-no build is needed during development. `bun run build` emits `dist/` for other
-consumers.
+## Installation
+
+This is a **private workspace package**. Use it from the monorepo (or a git dependency), not as a public npm install:
+
+```bash
+# from the monorepo root
+bun install
+bunx turbo run build --filter=crypto-wallet
+```
+
+```ts
+import { /* … */ } from "crypto-wallet"
+```
+
+## Usage
 
 ```tsx
 import { WalletInfo } from "crypto-wallet/components"
@@ -40,30 +65,39 @@ import { WalletInfo } from "crypto-wallet/components"
 ```ts
 import { getWalletAwareTools } from "crypto-wallet"
 
-const tools = getWalletAwareTools({ address, chainId }) // LangChain DynamicStructuredTools
+const tools = getWalletAwareTools({ address, chainId })
 ```
 
-## Layout
+`ai-broker-web` may consume TypeScript source via Vite aliases during development; `bun run build` still emits `dist/` for other consumers.
 
-| Path | Origin in crypto-wallet-ai |
+## Peer dependencies
+
+`react`, `zod`, `@langchain/core`, `lucide-react` (plus runtime deps `viem`, `@privy-io/react-auth`).
+
+## Layout notes
+
+| Path | Role |
 | --- | --- |
-| `src/components/WalletInfo.tsx` | `src/components/wallet/WalletInfo.tsx` (adds the inline `card` variant and a `fallback`) |
-| `src/privy/`, `src/send.ts` | New: the Privy embedded wallet (not in crypto-wallet-ai) |
-| `src/wallet.ts` | Logic of `src/app/api/wallet/info/route.ts`, made framework-free |
-| `src/server-tools.ts` | `src/lib/ethereum-api/server-tools.ts` |
-| `src/langchain-tools.ts` | `src/lib/ethereum-api/langchain-tools.ts` |
-| `src/mcp-client.ts`, `src/mcp/tools-config.js` | `src/lib/ethereum-api/mcp-client.ts`, `mcp-server/src/tools-config.js` |
-| `server/` | Reference servers, not built or deployed: the Express JSON-RPC API (`server.js`, `jsonrpc.js`, `ethereumProvider.js`, `ethereum-openapi.yaml`), the mcp-use Ethereum MCP server (`mcp-server/`), and the chat app's LangChain MCP adapter (`ethereum-mcp-langchain-adapter.ts`, which depends on that app's `BaseMCPServer`) |
-| `docs/` | `WALLET_INTEGRATION.md`, `ETHEREUM_INTEGRATION.md`, `MCP_CONFIGURATION.md`, `SETUP_MCP_SERVERS.md`, `docs/langchain-mcp-integration.md`, and `src/lib/ethereum-api/{README,QUICKSTART,metamask-api}.md` |
-| `examples/` | `examples/` |
-
-The docs are copied unchanged, so file paths inside them refer to the
-crypto-wallet-ai layout; use the table above to map them.
+| `src/components/` | Wallet UI |
+| `src/privy/`, `src/send.ts` | Privy embedded wallet + send validation |
+| `src/server-tools.ts`, `src/langchain-tools.ts` | LangChain DynamicStructuredTools |
+| `src/mcp-client.ts` | Ethereum MCP HTTP client |
+| `server/` | Reference Express/MCP servers — not built or deployed with the package |
+| `docs/`, `examples/` | Upstream docs/examples (paths may still mention crypto-wallet-ai layout) |
 
 ## Scripts
 
 ```bash
-bun run test        # vitest
-bun run type-check
-bun run build       # tsc -> dist/
+bunx turbo run build --filter=crypto-wallet
+bunx turbo run test --filter=crypto-wallet
+bunx turbo run type-check --filter=crypto-wallet
 ```
+
+## Related
+
+- [Agent note](../../docs/agents/packages/crypto-wallet/CLAUDE.md)
+- [Upstream crypto-wallet-ai](https://github.com/vtempest/crypto-wallet-ai)
+
+## License
+
+[PROSPER](https://rights.institute/prosper) — see the repository [`LICENSE.md`](https://github.com/OpenSourceAGI/ai-broker-investing-agent/blob/master/LICENSE.md).
