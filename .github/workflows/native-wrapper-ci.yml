@@ -9,7 +9,8 @@ name: Native Wrapper CI
 
 on:
   push:
-    branches: [main]
+    # Default branch is `master`; keep `main` for leftover pushes.
+    branches: [master, main]
     paths:
       - "apps/ai-broker-native-wrapper/**"
       - "apps/ai-broker-web/lib/auth/**"

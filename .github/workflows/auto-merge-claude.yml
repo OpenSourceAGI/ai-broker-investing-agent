@@ -1,4 +1,12 @@
-name: Auto-merge Claude PRs
+name: Auto-merge trusted PRs
+
+# Enables auto-merge and attempts an approving review for trusted authors
+# (Claude, Cursor agents, github-actions, maintainers). Approval needs either:
+#   1. Repo/org setting "Allow GitHub Actions to create and approve pull requests", or
+#   2. Secret AUTO_APPROVE_TOKEN (preferred) or GIT_TOKEN — a classic PAT from a
+#      user who is NOT the PR author and has write access.
+# When approval is impossible (setting off, self-approval, missing PAT), the
+# approve step notices and exits 0 so this check does not block the PR.
 
 on:
   pull_request:
@@ -13,21 +21,84 @@ jobs:
     runs-on: ubuntu-latest
     if: >
       github.event.action != 'closed' &&
-      (github.actor == 'claude[bot]' ||
-       github.actor == 'anthropic-claude[bot]' ||
-       github.actor == 'vtempest')
+      (
+        github.actor == 'claude[bot]' ||
+        github.actor == 'anthropic-claude[bot]' ||
+        github.actor == 'cursor[bot]' ||
+        github.actor == 'github-actions[bot]' ||
+        github.actor == 'vtempest' ||
+        startsWith(github.head_ref, 'cursor/') ||
+        startsWith(github.head_ref, 'claude/')
+      )
     steps:
       - name: Enable auto-merge
+        continue-on-error: true
         uses: peter-evans/enable-pull-request-automerge@v3
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           pull-request-number: ${{ github.event.pull_request.number }}
           merge-method: squash
 
-      - name: Auto-approve
-        uses: hmarr/auto-approve-action@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Auto-approve (soft-fail)
+        env:
+          # Prefer a PAT that is not github-actions[bot]. Empty secrets are
+          # falsy in Expressions, so this falls through cleanly.
+          GH_TOKEN: ${{ secrets.AUTO_APPROVE_TOKEN || secrets.GIT_TOKEN || secrets.GITHUB_TOKEN }}
+          AUTO_APPROVE_TOKEN: ${{ secrets.AUTO_APPROVE_TOKEN }}
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+
+          if [ -n "${AUTO_APPROVE_TOKEN:-}" ]; then
+            approve_source="AUTO_APPROVE_TOKEN"
+          elif [ -n "${GIT_TOKEN:-}" ]; then
+            approve_source="GIT_TOKEN"
+          else
+            approve_source="GITHUB_TOKEN"
+          fi
+
+          me="$(gh api user --jq .login 2>/dev/null || echo "github-actions[bot]")"
+          echo "Approving as: ${me} (token: ${approve_source})"
+          echo "PR #${PR_NUMBER} author: ${PR_AUTHOR} @ ${HEAD_SHA}"
+
+          if [ "$me" = "$PR_AUTHOR" ]; then
+            echo "::notice::Skipping approve: token identity (${me}) is the PR author (GitHub forbids self-approval)."
+            echo "Set secret AUTO_APPROVE_TOKEN to a classic PAT from a different user with write access."
+            exit 0
+          fi
+
+          already="$(gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
+            --jq "[.[] | select(.user.login == \"${me}\" and .state == \"APPROVED\")] | length" 2>/dev/null || echo 0)"
+          if [ "${already:-0}" -gt 0 ]; then
+            echo "Already approved by ${me}."
+            exit 0
+          fi
+
+          set +e
+          err="$(gh api \
+            --method POST \
+            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
+            -f event=APPROVE \
+            -f commit_id="${HEAD_SHA}" \
+            -f body="Auto-approved for trusted automation." 2>&1)"
+          rc=$?
+          set -e
+
+          if [ "$rc" -eq 0 ]; then
+            echo "Approved PR #${PR_NUMBER}."
+            exit 0
+          fi
+
+          # Soft-fail: never turn the PR red when approve is impossible.
+          echo "::notice::Could not approve PR #${PR_NUMBER}: ${err}"
+          if echo "$err" | grep -qi 'not permitted to approve'; then
+            echo "::notice::Enable Settings → Actions → General → Allow GitHub Actions to create and approve pull requests, or set AUTO_APPROVE_TOKEN (classic PAT from a non-author user)."
+          fi
+          exit 0
 
   delete-branch:
     runs-on: ubuntu-latest
@@ -48,4 +119,4 @@ jobs:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           echo "Deleting branch $BRANCH"
-          gh api -X DELETE "repos/$REPOSITORY/git/refs/heads/$BRANCH"             || echo "Branch $BRANCH was already deleted."
+          gh api -X DELETE "repos/$REPOSITORY/git/refs/heads/$BRANCH" || echo "Branch $BRANCH was already deleted."
