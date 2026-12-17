@@ -19,10 +19,22 @@ jobs:
   maintain-pull-requests:
     runs-on: ubuntu-latest
     env:
-      GH_TOKEN: ${{ secrets.GIT_TOKEN }}
-      GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+      # Prefer a classic PAT so scheduled runs can open/merge PRs without the
+      # GITHUB_TOKEN limitations. Fall back so a missing secret is not red.
+      GH_TOKEN: ${{ secrets.GIT_TOKEN || secrets.GITHUB_TOKEN }}
+      GIT_TOKEN: ${{ secrets.GIT_TOKEN || secrets.GITHUB_TOKEN }}
       BASE_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
+      - name: Note token source
+        env:
+          HAS_GIT_TOKEN: ${{ secrets.GIT_TOKEN != '' }}
+        run: |
+          if [ "$HAS_GIT_TOKEN" = "true" ]; then
+            echo "Using secret GIT_TOKEN."
+          else
+            echo "::notice::Secret GIT_TOKEN is unset; falling back to GITHUB_TOKEN. Set GIT_TOKEN (classic PAT with repo scope) for reliable scheduled merge/PR creation."
+          fi
+
       - name: Merge eligible existing pull requests
         env:
           REPOSITORY: ${{ github.repository }}
@@ -53,32 +65,65 @@ jobs:
           git init -q "$GITHUB_WORKSPACE"
           cd "$GITHUB_WORKSPACE"
           git remote add origin "https://x-access-token:${GIT_TOKEN}@github.com/${REPOSITORY}.git"
-          git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*'
+          if ! git fetch origin '+refs/heads/*:refs/remotes/origin/*'; then
+            echo "::warning::git fetch failed with the configured token. Skipping branch PR creation."
+            exit 0
+          fi
 
-          base_sha="$(git rev-parse "origin/${BASE_BRANCH}")"
+          if ! base_sha="$(git rev-parse "origin/${BASE_BRANCH}")"; then
+            echo "::warning::Could not resolve origin/${BASE_BRANCH}; skipping branch PR creation."
+            exit 0
+          fi
 
-          git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin \
-            | grep -Ev "^(HEAD|${BASE_BRANCH})$" \
-            | while read -r branch; do
-                open_pr="$(gh pr list --repo "$REPOSITORY" --state open --head "$branch" --json number --jq 'length')"
-                merged_pr="$(gh pr list --repo "$REPOSITORY" --state merged --head "$branch" --json number --jq 'length')"
-                branch_sha="$(git rev-parse "origin/${branch}")"
+          # `grep` exits 1 when every ref is filtered out; do not fail the job.
+          branches="$(
+            git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin \
+              | grep -Ev "^(HEAD|${BASE_BRANCH})$" || true
+          )"
 
-                if [ "$open_pr" -gt 0 ] || [ "$merged_pr" -gt 0 ]; then
-                  echo "Skipping ${branch}: a pull request already exists or was previously merged."
-                  continue
-                fi
+          if [ -z "${branches}" ]; then
+            echo "No non-default branches to consider."
+            exit 0
+          fi
 
-                if git merge-base --is-ancestor "$branch_sha" "$base_sha"; then
-                  echo "Skipping ${branch}: it is already contained in ${BASE_BRANCH}."
-                  continue
-                fi
+          created=0
+          skipped=0
+          failed=0
 
-                echo "Creating PR for ${branch} -> ${BASE_BRANCH}"
-                gh pr create \
-                  --repo "$REPOSITORY" \
-                  --head "$branch" \
-                  --base "$BASE_BRANCH" \
-                  --title "Merge ${branch} into ${BASE_BRANCH}" \
-                  --body "Automated pull request for branch \`${branch}\`."
-              done
+          while IFS= read -r branch; do
+            [ -n "$branch" ] || continue
+
+            open_pr="$(gh pr list --repo "$REPOSITORY" --state open --head "$branch" --json number --jq 'length')"
+            # Bound the merge history scan so a large repo cannot time out the job.
+            merged_pr="$(gh pr list --repo "$REPOSITORY" --state merged --head "$branch" --limit 5 --json number --jq 'length')"
+            branch_sha="$(git rev-parse "origin/${branch}")"
+
+            if [ "$open_pr" -gt 0 ] || [ "$merged_pr" -gt 0 ]; then
+              echo "Skipping ${branch}: a pull request already exists or was previously merged."
+              skipped=$((skipped + 1))
+              continue
+            fi
+
+            if git merge-base --is-ancestor "$branch_sha" "$base_sha"; then
+              echo "Skipping ${branch}: it is already contained in ${BASE_BRANCH}."
+              skipped=$((skipped + 1))
+              continue
+            fi
+
+            echo "Creating PR for ${branch} -> ${BASE_BRANCH}"
+            if gh pr create \
+              --repo "$REPOSITORY" \
+              --head "$branch" \
+              --base "$BASE_BRANCH" \
+              --title "Merge ${branch} into ${BASE_BRANCH}" \
+              --body "Automated pull request for branch \`${branch}\`."; then
+              created=$((created + 1))
+            else
+              echo "::warning::Could not create PR for ${branch}."
+              failed=$((failed + 1))
+            fi
+          done <<< "$branches"
+
+          echo "Done. created=${created} skipped=${skipped} failed=${failed}"
+          # Soft-fail: individual create errors must not keep the Actions suite red.
+          exit 0

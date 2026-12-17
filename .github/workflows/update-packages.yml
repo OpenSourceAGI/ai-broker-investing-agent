@@ -1,4 +1,7 @@
-name: Update pnpm packages
+name: Update workspace packages
+
+# Weekly dependency bump for this Bun workspace. The previous pnpm-based job
+# failed every Monday (no pnpm-lock.yaml; packageManager is bun@1.3.11).
 
 on:
   workflow_dispatch:
@@ -10,7 +13,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: pnpm-package-updates
+  group: bun-package-updates
   cancel-in-progress: false
 
 jobs:
@@ -24,86 +27,33 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
-          cache: pnpm
+          bun-version: 1.3.11
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10
-
-      - name: Find package manifests and update dependencies
+      - name: Install current lock (if any) and update dependencies
         shell: bash
         run: |
           set -euo pipefail
 
-          # Exclude dependency/vendor/generated directories. Each remaining package.json
-          # is treated as an independent pnpm project unless it belongs to a root workspace.
-          mapfile -d '' manifests < <(
-            find . \
-              -type d \( -name node_modules -o -name .git -o -name vendor -o -name dist -o -name build -o -name .next \) -prune -o \
-              -type f -name package.json -print0
-          )
-
-          if [ "${#manifests[@]}" -eq 0 ]; then
-            echo "No package.json files found."
-            exit 0
-          fi
-
-          printf 'Found package manifests:\n'
-          printf ' - %s\n' "${manifests[@]}"
-
-          # First update the root project. If it is a pnpm workspace, --recursive
-          # updates every workspace package and keeps the shared lockfile consistent.
-          if [ -f package.json ]; then
-            if [ -f pnpm-workspace.yaml ] || [ -f pnpm-workspace.yml ]; then
-              pnpm update --latest --recursive
-            else
-              pnpm update --latest
-            fi
-          fi
-
-          # Update package directories outside the root workspace. Directories that
-          # already have a pnpm-lock.yaml in an ancestor are skipped because the root
-          # workspace update above already covers them.
-          declare -A visited
-          for manifest in "${manifests[@]}"; do
-            dir="$(dirname "$manifest")"
-            [ "$dir" = "." ] && continue
-
-            # Avoid running twice for duplicate paths and skip nested workspace members.
-            if [ -n "${visited[$dir]:-}" ]; then
-              continue
-            fi
-            visited[$dir]=1
-
-            if [ -f pnpm-workspace.yaml ] || [ -f pnpm-workspace.yml ]; then
-              if pnpm --dir . list -r --depth -1 --json 2>/dev/null | grep -Fq "\"path\": \"$(cd "$dir" && pwd)\""; then
-                echo "Skipping workspace package: $dir"
-                continue
-              fi
-            fi
-
-            echo "Updating standalone package: $dir"
-            pnpm --dir "$dir" update --latest
-          done
+          # Lockfiles are deliberately not committed; install then update.
+          bun install
+          bun update
 
       - name: Create or update dependency-update pull request
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "chore(deps): update pnpm dependencies"
-          branch: "automation/pnpm-dependency-updates"
+          commit-message: "chore(deps): update bun dependencies"
+          branch: "automation/bun-dependency-updates"
           delete-branch: true
-          title: "chore(deps): update pnpm dependencies"
+          title: "chore(deps): update bun dependencies"
           body: |
-            Automated dependency update using `pnpm update --latest`.
+            Automated dependency update using `bun update`.
 
-            This workflow scans the repository for `package.json` files, updates the
-            root pnpm workspace recursively when present, and updates standalone pnpm
-            projects found in subdirectories.
+            This workflow installs the Bun workspace and refreshes dependency
+            ranges. Review the diff carefully before merging — trading packages
+            can change behaviour via transitive upgrades.
           labels: dependencies, automated
           draft: false

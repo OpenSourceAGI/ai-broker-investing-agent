@@ -70,22 +70,41 @@ hand.
 | Workflow | Trigger | What it guards |
 | --- | --- | --- |
 | `test.yml` | push to `main`/`master`, PR, manual | `bun install` then `bun run test:coverage` (apps + packages), uploads the merged `coverage/lcov.info` to Codecov with per-workspace flags |
-| `npm-publish.yml` | push to `main`, manual | Publishes changed public packages (`investing`) |
-| `auto-merge-claude.yml` | PR | Enables auto-merge / auto-approve on Claude PRs, deletes the head branch on merge |
+| `npm-publish.yml` | push to `master`/`main` | Publishes changed public packages |
+| `auto-merge-claude.yml` | PR from trusted actors / `cursor/*` heads | Enables auto-merge; soft-fails approve when Actions cannot approve |
 | `auto-merge-and-create-prs.yml` | every 12h | Merges eligible PRs and opens PRs for branches that lack one |
+| `update-packages.yml` | weekly / manual | `bun update` + PR (`automation/bun-dependency-updates`) |
+| `cloudflare-workers-deploy.yml` | push to `master`/`main` under `apps/**`/`packages/**` | Builds and deploys Workers apps |
+| `native-wrapper-ci.yml` | push/PR touching the native wrapper | `cargo check` / clippy / test |
+| `native-wrapper-release.yml` | `native-wrapper-v*` tags | Multi-platform installers + GitHub Release |
 
 Codecov's project and patch checks are **informational** — a coverage dip never
 blocks a merge on its own. Codecov being down does not fail the job
 (`fail_ci_if_error: false`).
 
+### Auto-approve requirements
+
+`GITHUB_TOKEN` cannot approve PRs unless the repo/org setting **Allow GitHub
+Actions to create and approve pull requests** is enabled. Even then it cannot
+approve a PR authored by `github-actions[bot]` (self-approval). For durable
+auto-approve:
+
+1. Turn on that Actions setting, **and/or**
+2. Add repository secret `AUTO_APPROVE_TOKEN` — a classic PAT from a user who
+   is **not** the usual PR author, with `repo` (or fine-grained PR write)
+   scope. `GIT_TOKEN` is used as a fallback if `AUTO_APPROVE_TOKEN` is unset.
+
+When approval is still impossible, the workflow prints a notice and exits 0 so
+the check does not block merges.
+
 ## Publishing
 
 Only `investing` publishes to npm. The other workspaces are
-`"private": true`. Publishing runs on push to `main` and prefers **trusted
-publishing (OIDC)** — no secret at all — falling back to an `NPM_TOKEN` secret.
-npm granular tokens expire after at most 90 days, so a red publish job is
-usually an expired token, not a code problem; the workflow prints the exact
-remedy.
+`"private": true`. Publishing runs on push to `master`/`main` and prefers
+**trusted publishing (OIDC)** — no secret at all — falling back to an
+`NPM_TOKEN` secret. npm granular tokens expire after at most 90 days, so a red
+publish job is usually an expired token, not a code problem; the workflow
+prints the exact remedy.
 
 ## Documentation
 

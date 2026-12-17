@@ -2,9 +2,8 @@ name: Publish to npm
 
 on:
   push:
-    # `main`, not `master`: this repository's default branch is `main`, so the
-    # old filter matched no push and the workflow had never run once.
-    branches: [main]
+    # Default branch is `master`. Keep `main` for any leftover pushes.
+    branches: [master, main]
 
 permissions:
   contents: write
