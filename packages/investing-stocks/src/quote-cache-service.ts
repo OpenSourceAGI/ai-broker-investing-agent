@@ -385,12 +385,16 @@ export class QuoteCacheService {
       }
 
       const fundamentals = cached[0];
-      const now = new Date();
-      const lastFetched = new Date(fundamentals.lastFetched);
-      const age = now.getTime() - lastFetched.getTime();
+      const lastFetched = fundamentals.lastFetched
+        ? new Date(fundamentals.lastFetched).getTime()
+        : null;
 
       // Check if cache is still fresh
-      if (age > FUNDAMENTALS_CACHE_TTL) {
+      if (
+        lastFetched === null ||
+        !Number.isFinite(lastFetched) ||
+        Date.now() - lastFetched > FUNDAMENTALS_CACHE_TTL
+      ) {
         return null;
       }
 
