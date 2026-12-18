@@ -170,6 +170,36 @@ describe('saveQuoteToCache', () => {
   })
 })
 
+describe('getCachedFundamentals — freshness', () => {
+  const fundamentalsRow = (lastFetched: unknown) => ({
+    symbol: 'AAPL',
+    peRatio: 28.5,
+    eps: 6.5,
+    lastFetched,
+  })
+
+  it('treats a row with no lastFetched timestamp as stale', async () => {
+    fakeDb.selectRows = [fundamentalsRow(null)]
+
+    await expect(service.getCachedFundamentals('AAPL')).resolves.toBeNull()
+  })
+
+  it('treats an invalid lastFetched date as stale', async () => {
+    fakeDb.selectRows = [fundamentalsRow('not-a-date')]
+
+    await expect(service.getCachedFundamentals('AAPL')).resolves.toBeNull()
+  })
+
+  it('returns cached fundamentals when lastFetched is fresh', async () => {
+    fakeDb.selectRows = [fundamentalsRow(new Date(Date.now() - 1_000))]
+
+    await expect(service.getCachedFundamentals('AAPL')).resolves.toMatchObject({
+      symbol: 'AAPL',
+      peRatio: 28.5,
+    })
+  })
+})
+
 describe('getCachedHistoricalQuotes', () => {
   const unordered = [
     { date: '2026-03-02', open: 3, high: 3, low: 3, close: 3, volume: 3, adjustedClose: null },
