@@ -104,15 +104,11 @@ debate-agents-js/
 
 **Important**: The JavaScript version uses the **same prompts** as the Python version. Prompts are loaded from:
 
-1. Default prompts (embedded in `prompts.js`)
-2. Custom JSON prompts from `../prompts/` directory
+1. Markdown prompts from the `prompts/` directory (`*.md` with YAML frontmatter)
+2. Leftover JSON prompts in a custom `PROMPTS_DIR`, used only when markdown does not already define that agent
 3. Environment variable overrides (`PROMPT_MARKET_ANALYST`, etc.)
 
-To ensure consistency, the Python `prompts.py` file is the source of truth. You can:
-
-- **Use shared JSON prompts**: Both Python and JavaScript load from `../prompts/*.json`
-- **Export Python prompts to JSON**: Run `python -c "from prompts import export_prompts; export_prompts()"`
-- **Validate consistency**: Compare exported JSON with JS defaults
+Each markdown file keeps the previous JSON metadata in frontmatter (`agent_key`, `agent_name`, `version`, `category`, `requires_tools`, `metadata`) and stores the system message as the markdown body.
 
 ## Data Flow
 

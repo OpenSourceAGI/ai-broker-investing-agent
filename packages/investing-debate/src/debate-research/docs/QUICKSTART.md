@@ -199,7 +199,7 @@ The JavaScript version can work alongside Python:
 cd ../
 python -c "from prompts import export_prompts; export_prompts()"
 
-# JavaScript will auto-load from ../prompts/*.json
+# JavaScript will auto-load from prompts/*.md
 \`\`\`
 
 Both versions can:

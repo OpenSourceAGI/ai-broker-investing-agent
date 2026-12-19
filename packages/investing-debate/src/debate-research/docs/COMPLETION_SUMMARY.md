@@ -285,7 +285,7 @@ System is ready to run analyses.
 
 ### Prompts Directory
 
-Both Python and JavaScript load prompts from `../prompts/*.json`:
+JavaScript loads debate prompts from `prompts/*.md`:
 
 \`\`\`bash
 # Export Python prompts to JSON (from Python directory)

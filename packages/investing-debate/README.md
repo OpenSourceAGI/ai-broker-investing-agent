@@ -35,6 +35,7 @@ Also available via the [`investing`](../investing) umbrella re-exports for backw
 - Stock debate agent API helpers
 - Debate generator LLM utilities
 - Multi-provider LangChain wiring (OpenAI, Groq, Google, …)
+- Markdown debate-research prompts under `src/debate-research/prompts/`
 
 ## Installation
 

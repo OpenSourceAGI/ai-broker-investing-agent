@@ -170,9 +170,9 @@ The JavaScript version is designed to work alongside the Python version:
 
 ### Shared Resources
 
-1. **Prompts Directory**: `../prompts/`
-   - Both versions load custom prompts from here
-   - JSON format ensures compatibility
+1. **Prompts Directory**: `prompts/`
+   - JavaScript loads markdown prompts from here
+   - A custom `PROMPTS_DIR` can still supply leftover JSON prompts
 
 2. **Results Directory**: `./results/`
    - JSON output format matches Python
@@ -189,7 +189,7 @@ The JavaScript version is designed to work alongside the Python version:
 cd ../
 python -c "from prompts import export_prompts; export_prompts()"
 
-# JavaScript will auto-load from ../prompts/*.json
+# JavaScript will auto-load markdown prompts from prompts/*.md
 \`\`\`
 
 ### Data Consistency

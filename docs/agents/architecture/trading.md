@@ -26,7 +26,7 @@ anything that proposes, sizes, or executes a position.
 | Directory | What it owns |
 | --- | --- |
 | `trading-agents/` | The analyst agent graph — `agents/`, `tools/`, `graph/`, and its own `README.md`. Start there. |
-| `debate-research/` | Bull vs. Bear: prompts (`prompts/`), memory, LLM fan-out (`llms.js`), FX normalization, health checks |
+| `debate-research/` | Bull vs. Bear: markdown prompts (`prompts/*.md`), memory, LLM fan-out (`llms.js`), FX normalization, health checks |
 | `algo-stategies/` | Entry/exit strategy definitions (`algo-strategies.json`) and the TradingView scraper |
 | `alpaca/` | Broker client and the Alpaca MCP client — the execution edge |
 | `leaders/` | Copy-trading leaderboards (`investing-leaders`): ZuluTrade connector-hub (`zulu.ts`), NVSTLY ranks (`nvsty-leaders.ts`). Wired into admin Top traders via `apps/ai-broker-web/lib/admin/trader-sync.ts`. |

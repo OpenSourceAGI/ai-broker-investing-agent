@@ -23,7 +23,7 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json --noCheck",
+    "build": "tsc -p tsconfig.json --noCheck && node --input-type=module -e \"import { cpSync } from 'node:fs'; cpSync('src/debate-research/prompts', 'dist/debate-research/prompts', { recursive: true });\"",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests",
