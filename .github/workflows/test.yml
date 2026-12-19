@@ -53,7 +53,7 @@ jobs:
           disable_search: true
           # Path filters in codecov.yml attribute this one upload to
           # per-workspace flags (apps + packages).
-          flags: apps-ai-broker-web,apps-ai-broker-native-wrapper,packages-investing,packages-fin-data-api,packages-crypto-wallet,packages-prediction-market,packages-mcp-server,packages-api-client
+          flags: apps-ai-broker-web,apps-ai-broker-native-wrapper,packages-investing,packages-fin-data-api,packages-crypto-wallet,packages-prediction-market,packages-trust-chain,packages-mcp-server,packages-api-client
           # Codecov being down should not block a merge; the check is
           # informational (see codecov.yml).
           fail_ci_if_error: false

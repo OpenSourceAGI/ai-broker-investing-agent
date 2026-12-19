@@ -68,6 +68,7 @@ Route groups under `app/`: `dashboard`, `markets`, `stock`, `portfolio`,
 | `investing` (+ `investing-*`) | npm (umbrella) | Split into `investing-*` packages (stocks, alpaca, prediction, trading-agents, …); `investing` re-exports them. |
 | `crypto-wallet` | — | The crypto wallet ported from crypto-wallet-ai: `<WalletInfo />`, wallet-aware Ethereum LangChain tools, Ethereum MCP client, docs. Consumed from source; backs `/wallet` and `/api/wallet/info`. |
 | `prediction-market` | — | Internally created markets adapted from kuest/prediction-market: authentic contracts, fee/order guards, event-creation helpers, `<InternalMarketsPanel />`. Backs `/internal-markets`. |
+| `trust-chain` | — | TRUSTCHAIN pooled-vault MVP: TRUST token, manager registry, allocator, vault sleeves, RiskGuard. Research/testnet only; legal review required; not wired into the web app. |
 | `fin-data-api` | — | TypeScript port of OpenBB finance APIs: Congress, earnings calendars, CFTC. Zod-validated, Scalar OpenAPI docs. The one Jest workspace. |
 | `ai-broker-api-client` | private | Typed client **generated** from the OpenAPI spec with `@hey-api/openapi-ts`. Do not hand-edit `*.gen.ts`. |
 | `mcp-server` | — | MCP server **generated** from the same OpenAPI spec (33 tools) via `mcp-use`. |

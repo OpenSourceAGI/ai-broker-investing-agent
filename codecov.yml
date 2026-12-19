@@ -59,6 +59,9 @@ flag_management:
     - name: packages-prediction-market
       paths:
         - packages/prediction-market/
+    - name: packages-trust-chain
+      paths:
+        - packages/trust-chain/
     - name: packages-mcp-server
       paths:
         - packages/mcp-server/
@@ -95,6 +98,10 @@ component_management:
       name: packages/prediction-market
       paths:
         - packages/prediction-market/**
+    - component_id: trust_chain
+      name: packages/trust-chain
+      paths:
+        - packages/trust-chain/**
     - component_id: mcp_server
       name: packages/mcp-server
       paths:

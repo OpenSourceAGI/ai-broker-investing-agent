@@ -58,6 +58,7 @@ Cloudflare Workers at [autoinvestment.broker](https://autoinvestment.broker).
 | Internally created (Kuest) prediction markets | `packages/prediction-market` |
 | Congress / earnings / CFTC data providers | `packages/fin-data-api` |
 | Crypto wallet UI, Ethereum tools, wallet MCP client | `packages/crypto-wallet` |
+| TRUSTCHAIN pooled vault contracts (MVP, not deployed) | `packages/trust-chain` |
 | The typed API client (generated) | `packages/ai-broker-api-client` |
 | The MCP server (generated) | `packages/mcp-server` |
 | Routes, `/api` handlers, auth, D1 schema, crons | `apps/ai-broker-web` |
@@ -123,6 +124,7 @@ sits in one tree rather than beside the source.
 | `packages/fin-data-api` | [docs/agents/packages/fin-data-api/CLAUDE.md](docs/agents/packages/fin-data-api/CLAUDE.md) |
 | `packages/investing` | [docs/agents/packages/investing/CLAUDE.md](docs/agents/packages/investing/CLAUDE.md) |
 | `packages/prediction-market` | [docs/agents/packages/prediction-market/CLAUDE.md](docs/agents/packages/prediction-market/CLAUDE.md) |
+| `packages/trust-chain` | [docs/agents/packages/trust-chain/CLAUDE.md](docs/agents/packages/trust-chain/CLAUDE.md) |
 | `packages/mcp-server` | [docs/agents/packages/mcp-server/CLAUDE.md](docs/agents/packages/mcp-server/CLAUDE.md) |
 
 ## Agent config layout

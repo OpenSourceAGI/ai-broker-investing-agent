@@ -43,6 +43,14 @@ The debate suite has its own script because it is slow and network-shaped:
 cd packages/investing-trading-agents && bun run test  # debate suite under src/__tests__
 ```
 
+### `packages/trust-chain`
+
+TRUSTCHAIN MVP contracts. RiskGuard caps (max position 2_000 bps, slippage
+50 bps, drawdown breaker 2_000 bps, 1x leverage, 1_000 TRUST manager bond)
+are pinned by tests. Do not loosen them. Legal review is required; this
+package does not claim compliance. See
+[`docs/agents/packages/trust-chain/CLAUDE.md`](../packages/trust-chain/CLAUDE.md).
+
 ### `packages/prediction-market`
 
 Internally created (operator) markets adapted from

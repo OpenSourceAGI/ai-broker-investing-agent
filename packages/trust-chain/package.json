@@ -1,0 +1,47 @@
+{
+  "name": "trust-chain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TRUSTCHAIN MVP: pooled-vault contracts, TRUST token, manager registry, allocator, risk guards. Testnet/research only — legal review required before any deployment.",
+  "license": "rights.institute/prosper",
+  "author": "vtempest",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OpenSourceAGI/ai-broker-investing-agent.git",
+    "directory": "packages/trust-chain"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "contracts",
+    "README.md"
+  ],
+  "scripts": {
+    "compile": "hardhat compile",
+    "build": "hardhat compile && tsc -p tsconfig.json",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "test": "hardhat compile && vitest run",
+    "test:coverage": "hardhat compile && vitest run --coverage",
+    "clean": "rm -rf dist coverage artifacts cache .turbo node_modules"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.4.0"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-viem": "^2.1.5",
+    "@types/node": "^25.0.3",
+    "@vitest/coverage-v8": "^3.2.7",
+    "hardhat": "^2.26.3",
+    "typescript": "^5.9.3",
+    "viem": "^2.43.5",
+    "vitest": "^3.2.7"
+  }
+}
