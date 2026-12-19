@@ -3,12 +3,12 @@
 Curated starting points for building or studying **TypeScript / Web3 prediction
 markets** that typically connect through an injected wallet such as MetaMask
 (`window.ethereum`, wagmi/viem, SIWE). This is an engineering map for AI Broker
-work on `packages/prediction-market`, `investing-prediction-markets`, and the
+work on `packages/internal-markets`, `investing-prediction-markets`, and the
 crypto wallet stack — not product documentation and not investment advice.
 
 Related in-repo surfaces:
 
-- Internally created markets: [`packages/prediction-market`](../packages/prediction-market)
+- Internally created markets: [`packages/internal-markets`](../packages/internal-markets)
   (adapted from [kuest/prediction-market](https://github.com/kuest/prediction-market))
 - Venue intelligence / arbitrage: `packages/investing-prediction-markets`
 - Wallet + MetaMask / SIWE: [`packages/crypto-wallet`](../packages/crypto-wallet)
@@ -59,7 +59,7 @@ Do not weaken AI Broker risk guards to match a looser upstream template.
 | [Sealva-Devs/Prediction-Market-Web3](https://github.com/Sealva-Devs/Prediction-Market-Web3) | TypeScript React + Hardhat + wagmi/viem prediction market: P2P wagering, multi-sig escrow, Solidity contracts. Strong MetaMask / injected-wallet frontend reference. License not clearly SPDX-tagged on GitHub — verify before shipping. |
 | [circlefin/arc-prediction-markets](https://github.com/circlefin/arc-prediction-markets) | Circle sample app: decentralized prediction markets on Arc with **UMA** resolution. Apache-2.0. Useful for oracle-settled market UX and stablecoin-oriented deployment patterns. |
 | [YashJain14/prediction-markets](https://github.com/YashJain14/prediction-markets) | TypeScript full-stack demo (Vercel-hosted). Apache-2.0. Smaller learning surface than Kuest/Augur. |
-| [kuest/prediction-market](https://github.com/kuest/prediction-market) | “Launch your own Polymarket-like market” TypeScript stack. **Already adapted** into `packages/prediction-market` (primitives + panel only — not the full Next.js/Supabase fork). Modified MIT + Commons Clause. |
+| [kuest/prediction-market](https://github.com/kuest/prediction-market) | “Launch your own Polymarket-like market” TypeScript stack. **Already adapted** into `packages/internal-markets` (primitives + panel only — not the full Next.js/Supabase fork). Modified MIT + Commons Clause. |
 | [YuxiangJiangCT/oracle-settler](https://github.com/YuxiangJiangCT/oracle-settler) | TypeScript + Solidity prediction market with dual-source price verification, AI arbitration, and Chainlink CRE. MIT. Good reference for oracle / settlement plumbing. |
 
 ## SDKs and agent tooling
@@ -97,7 +97,7 @@ In AI Broker:
 
 | Goal | Prefer |
 | --- | --- |
-| Operator-created internal markets | `packages/prediction-market` (+ Kuest upstream for full-app context) |
+| Operator-created internal markets | `packages/internal-markets` (+ Kuest upstream for full-app context) |
 | Polymarket / Kalshi research & bots | `packages/investing-prediction-markets` + vendored bots under `third-party-trading-bots/` |
 | Wallet connect / SIWE / ETH tools | `packages/crypto-wallet` |
 | New venue SDK evaluation | Compare against `dr-manhattan-ts` / Predict.fun SDK; port behind adapters — do not import vendored trees into Workers |

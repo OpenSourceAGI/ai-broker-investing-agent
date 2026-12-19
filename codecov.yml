@@ -56,9 +56,9 @@ flag_management:
     - name: packages-crypto-wallet
       paths:
         - packages/crypto-wallet/
-    - name: packages-prediction-market
+    - name: packages-internal-markets
       paths:
-        - packages/prediction-market/
+        - packages/internal-markets/
     - name: packages-mcp-server
       paths:
         - packages/mcp-server/
@@ -91,10 +91,10 @@ component_management:
       name: packages/crypto-wallet
       paths:
         - packages/crypto-wallet/**
-    - component_id: prediction_market
-      name: packages/prediction-market
+    - component_id: internal_markets
+      name: packages/internal-markets
       paths:
-        - packages/prediction-market/**
+        - packages/internal-markets/**
     - component_id: mcp_server
       name: packages/mcp-server
       paths:

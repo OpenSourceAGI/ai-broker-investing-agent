@@ -177,7 +177,7 @@ All new code lives in `pi/src/strategy-signals/`, unless stated otherwise.
       - add `export interface LLMClient { invoke(input: string | Message[]): Promise<LLMResponse> }`, and make `UnifiedLLMClient implements LLMClient`;
       - every agent constructor takes `LLMClient`, a type-only change;
       - add `utils/scripted-llm.ts`: `ScriptedLLMClient`, with rules matched on a role phrase unique to each prompt. An unmatched prompt throws. Every call is recorded as `{ rule, prompt }`.
-   2. **Legacy prompt fixtures.** Before any prompt edit, run the graph with `selectedAnalysts: []` and a recording client on fixed inputs. Save every prompt to `pi/test/strategy-signals/fixtures/legacy-prompts/*.txt`. Step 7.4's compatibility test compares against these byte for byte.
+   2. **Legacy prompt fixtures.** Before any prompt edit, run the graph with `selectedAnalysts: []` and a recording client on fixed inputs. Save every prompt to `pi/test/fixtures/legacy-prompts/*.txt`. Step 7.4's compatibility test compares against these byte for byte.
    3. **Constructor options.** Add `options: { llm?: { deep; quick }; riskReview?: boolean; riskLimits?: RiskLimits; riskPosture?: RiskPosture } = {}` as the 4th parameter. Per-run data does **not** go in the constructor.
    4. **`propagate(companyName, tradeDate, run?)`.** The new optional argument is `run: { instrument?; strategySignals?; account?; evaluationTime?; event?: VenueMarket; sources?: Record<id, StrategySource> }`.
       - **Without `run`:** the behavior and every prompt are byte-identical to today, except for the decision-parser fix.
@@ -250,7 +250,7 @@ All new code lives in `pi/src/strategy-signals/`, unless stated otherwise.
 
 Each track works in its own git worktree, branched from the Phase A commit, and follows the per-folder workflow below. The same workflow is packaged step by step in [`../skills/integrate-trading-bot/SKILL.md`](../skills/integrate-trading-bot/SKILL.md). The shared Agent Skills copy at `.agents/skills/integrate-trading-bot/SKILL.md` (also reachable via `.claude/skills` / `.cursor/skills`) must stay identical to it.
 
-**Ownership.** Each track creates only the files listed in its rows, plus its own tests (`pi/test/strategy-signals/<source-id>*.test.ts`), goldens (`.../golden/<source-id>-*.json`) and fixtures (`pi/src/strategy-signals/fixtures/<source-id>/`). It may also **append** export lines to `strategy-signals/index.ts`; that is the only shared file it may edit. It must not edit Phase A files, shared docs, the demo or another track's files. A track that needs a Phase A change stops and reports it. Each track **returns**, and does not write: its overview section, its assessment result, its `THIRD_PARTY_NOTICES` entry and its PR note. The integrating track writes those in Phase C.
+**Ownership.** Each track creates only the files listed in its rows, plus its own tests (`pi/test/<source-id>*.test.ts`), goldens (`.../golden/<source-id>-*.json`) and fixtures (`pi/src/strategy-signals/fixtures/<source-id>/`). It may also **append** export lines to `strategy-signals/index.ts`; that is the only shared file it may edit. It must not edit Phase A files, shared docs, the demo or another track's files. A track that needs a Phase A change stops and reports it. Each track **returns**, and does not write: its overview section, its assessment result, its `THIRD_PARTY_NOTICES` entry and its PR note. The integrating track writes those in Phase C.
 
 **Per-folder workflow:**
 - **B0, assessment run in Docker** (`harness/assess.sh <folder> <id>`):

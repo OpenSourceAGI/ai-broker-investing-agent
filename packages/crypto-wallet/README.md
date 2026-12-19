@@ -82,7 +82,7 @@ const tools = getWalletAwareTools({ address, chainId })
 | `src/privy/`, `src/send.ts` | Privy embedded wallet + send validation |
 | `src/server-tools.ts`, `src/langchain-tools.ts` | LangChain DynamicStructuredTools |
 | `src/mcp-client.ts` | Ethereum MCP HTTP client |
-| `server/` | Reference Express/MCP servers — not built or deployed with the package |
+| `server/ethereum-mcp-server/` | Reference Ethereum MCP server (not the generated `packages/mcp-server`) — not built or deployed with the package |
 | `docs/`, `examples/` | Upstream docs/examples (paths may still mention crypto-wallet-ai layout) |
 
 ## Scripts

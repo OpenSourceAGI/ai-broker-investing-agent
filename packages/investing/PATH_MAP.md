@@ -19,7 +19,7 @@
 | `packages/investing/src/llm` | `investing-debate` |
 | `packages/investing/src/qwksearch` | `investing-research` |
 | `packages/investing/src/trending-topics` | `investing-research` |
-| `packages/investing/src/algo-stategies` | `investing-algo` |
+| `packages/investing/src/algo-stategies` | `investing-algo` (`src/algo-strategies/`) |
 | `packages/investing/src/tradingview` | `investing-algo` |
 | `packages/investing` (barrel / subpaths) | `investing` umbrella (re-exports) |
 

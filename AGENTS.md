@@ -55,7 +55,7 @@ Cloudflare Workers at [autoinvestment.broker](https://autoinvestment.broker).
 | --- | --- |
 | Trading agents, signals, market data, brokers | `packages/investing-*` (umbrella: `packages/investing`) |
 | Prediction markets, cross-venue arbitrage | `packages/investing-prediction-markets` |
-| Internally created (Kuest) prediction markets | `packages/prediction-market` |
+| Internally created (Kuest) prediction markets | `packages/internal-markets` |
 | Congress / earnings / CFTC data providers | `packages/fin-data-api` |
 | Crypto wallet UI, Ethereum tools, wallet MCP client | `packages/crypto-wallet` |
 | The typed API client (generated) | `packages/ai-broker-api-client` |
@@ -122,7 +122,7 @@ sits in one tree rather than beside the source.
 | `packages/crypto-wallet` | [docs/agents/packages/crypto-wallet/CLAUDE.md](docs/agents/packages/crypto-wallet/CLAUDE.md) |
 | `packages/fin-data-api` | [docs/agents/packages/fin-data-api/CLAUDE.md](docs/agents/packages/fin-data-api/CLAUDE.md) |
 | `packages/investing` | [docs/agents/packages/investing/CLAUDE.md](docs/agents/packages/investing/CLAUDE.md) |
-| `packages/prediction-market` | [docs/agents/packages/prediction-market/CLAUDE.md](docs/agents/packages/prediction-market/CLAUDE.md) |
+| `packages/internal-markets` | [docs/agents/packages/internal-markets/CLAUDE.md](docs/agents/packages/internal-markets/CLAUDE.md) |
 | `packages/mcp-server` | [docs/agents/packages/mcp-server/CLAUDE.md](docs/agents/packages/mcp-server/CLAUDE.md) |
 
 ## Agent config layout

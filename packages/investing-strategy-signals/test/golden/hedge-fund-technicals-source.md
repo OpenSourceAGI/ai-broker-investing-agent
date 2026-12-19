@@ -2,7 +2,7 @@
 
 Vendored reference commit: `b877b41`. Technicals blob: `8bcdbd9edd042bc4902ef973cc67c334e0842720`.
 
-The expected JSON was produced by running original Python function definitions extracted with AST from the credential-excluded staged source. The runner is `test/strategy-signals/golden/hedge-fund-technicals-reference.py`. It never calls the TypeScript implementation. Dependencies: pandas 2.3.3, numpy 1.26.4, Python 3.11. Container image `python:3.11-slim`, digest `sha256:6f31d6e9ba2b0a787a3f81c37b004155b87b9efa1b771182bd550c1615745be5`. The assessment runs offline through `harness/assess.sh`; raw evidence is in local `bot-runs/hedge-fund-technicals/`.
+The expected JSON was produced by running original Python function definitions extracted with AST from the credential-excluded staged source. The runner is `test/golden/hedge-fund-technicals-reference.py`. It never calls the TypeScript implementation. Dependencies: pandas 2.3.3, numpy 1.26.4, Python 3.11. Container image `python:3.11-slim`, digest `sha256:6f31d6e9ba2b0a787a3f81c37b004155b87b9efa1b771182bd550c1615745be5`. The assessment runs offline through `harness/assess.sh`; raw evidence is in local `bot-runs/hedge-fund-technicals/`.
 
 The five cases cover increasing, decreasing, flat, short and oscillating prices. Every group, confidence, metric and numeric helper is compared with independently generated expected values. Non-finite helpers/confidences are JSON null, while upstream `safe_float` metrics are zero. The synthetic OHLCV formula and inputs are embedded in the runner/JSON.
 

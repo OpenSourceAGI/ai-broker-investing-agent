@@ -1,3 +1,3 @@
 export * from "./http";
-export * from "./nvsty-leaders";
+export * from "./nvstly-leaders";
 export * from "./zulu";

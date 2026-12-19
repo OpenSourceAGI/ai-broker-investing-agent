@@ -27,9 +27,9 @@ anything that proposes, sizes, or executes a position.
 | --- | --- |
 | `trading-agents/` | The analyst agent graph — `agents/`, `tools/`, `graph/`, and its own `README.md`. Start there. |
 | `debate-research/` | Bull vs. Bear: prompts (`prompts/`), memory, LLM fan-out (`llms.js`), FX normalization, health checks |
-| `algo-stategies/` | Entry/exit strategy definitions (`algo-strategies.json`) and the TradingView scraper |
+| `algo-strategies/` | Entry/exit strategy definitions (`algo-strategies.json`) and the TradingView scraper |
 | `alpaca/` | Broker client and the Alpaca MCP client — the execution edge |
-| `leaders/` | Copy-trading leaderboards (`investing-leaders`): ZuluTrade connector-hub (`zulu.ts`), NVSTLY ranks (`nvsty-leaders.ts`). Wired into admin Top traders via `apps/ai-broker-web/lib/admin/trader-sync.ts`. |
+| `leaders/` | Copy-trading leaderboards (`investing-leaders`): ZuluTrade connector-hub (`zulu.ts`), NVSTLY ranks (`nvstly-leaders.ts`). Wired into admin Top traders via `apps/ai-broker-web/lib/admin/trader-sync.ts`. |
 | `live-data/` | Dukascopy price/FX feed and its symbol table |
 | `correlate/` | Time-series correlation between instruments |
 | `stocks/`, `stock-names-data/` | Instrument metadata and name resolution |
@@ -43,7 +43,7 @@ The debate suite has its own script because it is slow and network-shaped:
 cd packages/investing-trading-agents && bun run test  # debate suite under src/__tests__
 ```
 
-### `packages/prediction-market`
+### `packages/internal-markets`
 
 Internally created (operator) markets adapted from
 [kuest/prediction-market](https://github.com/kuest/prediction-market)

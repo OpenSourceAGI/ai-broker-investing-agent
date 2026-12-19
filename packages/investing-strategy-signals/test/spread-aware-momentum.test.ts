@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readSpreadMomentum, spreadMomentumConfig } from 'investing-strategy-signals'
 import { createSpreadAwareMomentumSource } from 'investing-strategy-signals'
 import { partitionValidSignals, validateSignal } from 'investing-strategy-signals'
-import { quotedTicks, marketId } from '../../../investing/examples/fixtures/spread-aware-momentum'
+import { quotedTicks, marketId } from '../../investing/examples/fixtures/spread-aware-momentum'
 import type { AccountSnapshot } from 'investing-strategy-signals'
 
 const time = '2026-01-01T00:00:40Z'

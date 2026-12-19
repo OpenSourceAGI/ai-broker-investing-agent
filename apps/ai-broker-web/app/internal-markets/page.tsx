@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Sparkles } from "lucide-react"
-import { InternalMarketsPanel } from "prediction-market/components"
+import { InternalMarketsPanel } from "internal-markets/components"
 
 /**
  * Internally created prediction markets (Kuest-derived helpers).

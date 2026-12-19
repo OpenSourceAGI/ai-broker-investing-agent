@@ -14,12 +14,12 @@
     <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/discussions"><img src="https://img.shields.io/github/discussions/OpenSourceAGI/ai-broker-investing-agent" alt="GitHub Discussions" /></a>
     <a href="https://github.com/OpenSourceAGI/ai-broker-investing-agent/commits/master/"><img src="https://img.shields.io/github/last-commit/OpenSourceAGI/ai-broker-investing-agent/master.svg" alt="GitHub last commit" /></a>
     <br />
-    <a href="https://stackblitz.com/github/OpenSourceAGI/ai-broker-investing-agent/tree/master/packages/prediction-market"><img height="20px" src="https://developer.stackblitz.com/img/open_in_stackblitz.svg" alt="Open in StackBlitz" /></a>
+    <a href="https://stackblitz.com/github/OpenSourceAGI/ai-broker-investing-agent/tree/master/packages/internal-markets"><img height="20px" src="https://developer.stackblitz.com/img/open_in_stackblitz.svg" alt="Open in StackBlitz" /></a>
     <img src="https://img.shields.io/badge/Bun-14151A?logo=bun&logoColor=white" alt="Bun" /> <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript" /> <img src="https://img.shields.io/badge/React-20232A?logo=react&logoColor=white" alt="React" /> <img src="https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white" alt="Vitest" />
 </p>
 <!-- template-git-repo:badges:end -->
 
-# prediction-market
+# internal-markets
 
 Workspace package for **internally created (Kuest) prediction markets** in AI Broker. Domain helpers and risk rules are adapted from [kuest/prediction-market](https://github.com/kuest/prediction-market) (Kuest MIT+Commons — see `LICENSE` and `NOTICE`).
 
@@ -31,9 +31,9 @@ This is **not** a full white-label frontend fork. Upstream Next.js/Supabase/infr
 
 | Export | Contents |
 | --- | --- |
-| `prediction-market` | Contracts, network, constants, fees, event-creation helpers, order validation, `createInternalMarket` |
-| `prediction-market/orders` | Order validation + limit expiration |
-| `prediction-market/components` | `<InternalMarketsPanel />` (client) |
+| `internal-markets` | Contracts, network, constants, fees, event-creation helpers, order validation, `createInternalMarket` |
+| `internal-markets/orders` | Order validation + limit expiration |
+| `internal-markets/components` | `<InternalMarketsPanel />` (client) |
 
 ## Installation
 
@@ -42,21 +42,21 @@ This is a **private workspace package**. Use it from the monorepo (or a git depe
 ```bash
 # from the monorepo root
 bun install
-bunx turbo run build --filter=prediction-market
+bunx turbo run build --filter=internal-markets
 ```
 
 ```ts
-import { /* … */ } from "prediction-market"
+import { /* … */ } from "internal-markets"
 ```
 
 ## Usage
 
 ```ts
-import { createInternalMarket } from "prediction-market"
+import { createInternalMarket } from "internal-markets"
 ```
 
 ```tsx
-import { InternalMarketsPanel } from "prediction-market/components"
+import { InternalMarketsPanel } from "internal-markets/components"
 ```
 
 `apps/ai-broker-web` mounts the panel at `/internal-markets` (Trade sidebar, next to Polymarket/Kalshi `/predict`).
@@ -71,14 +71,14 @@ import { InternalMarketsPanel } from "prediction-market/components"
 ## Scripts
 
 ```bash
-bunx turbo run build --filter=prediction-market
-bunx turbo run test --filter=prediction-market
-bunx turbo run type-check --filter=prediction-market
+bunx turbo run build --filter=internal-markets
+bunx turbo run test --filter=internal-markets
+bunx turbo run type-check --filter=internal-markets
 ```
 
 ## Related
 
-- [Agent note](../../docs/agents/packages/prediction-market/CLAUDE.md)
+- [Agent note](../../docs/agents/packages/internal-markets/CLAUDE.md)
 - [TypeScript prediction-market resources](../../devdocs/typescript-prediction-market-resources.md)
 - [kuest/prediction-market](https://github.com/kuest/prediction-market)
 

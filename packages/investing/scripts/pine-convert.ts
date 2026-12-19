@@ -2,7 +2,7 @@
  * Pine Script → TypeScript conversion pipeline (proof of concept).
  *
  * Selects a strategy from the committed catalog
- * (`src/algo-stategies/algo-strategies.json`), asks a configured AI model to
+ * (`src/algo-strategies/algo-strategies.json`), asks a configured AI model to
  * port it to the project's deterministic, signal-only strategy convention (see
  * `src/stocks/strategies/ema-crossover.ts` and `bb-rsi-breakout.ts`), validates
  * the generated TypeScript statically, and runs a bounded repair loop.
@@ -51,7 +51,7 @@ export const DEFAULT_CATALOG_PATH = path.join(
   "..",
   "investing-algo",
   "src",
-  "algo-stategies",
+  "algo-strategies",
   "algo-strategies.json",
 );
 /** Ignored staging directory for generated, unreviewed output. Never `src/`. */

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
-import { runSpreadAwareMomentumDemo } from '../../../investing/examples/fixtures/spread-aware-momentum'
-import { marketId, quotedTicks, quotedMarket } from '../../../investing/examples/fixtures/spread-aware-momentum'
+import { runSpreadAwareMomentumDemo } from '../../investing/examples/fixtures/spread-aware-momentum'
+import { marketId, quotedTicks, quotedMarket } from '../../investing/examples/fixtures/spread-aware-momentum'
 import { createSpreadAwareMomentumSource } from 'investing-strategy-signals'
 import { MockVenue } from 'investing-strategy-signals'
 import { runEventDemo } from 'investing-trading-agents/strategy-signals-demo'

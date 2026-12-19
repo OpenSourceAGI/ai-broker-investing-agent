@@ -1,7 +1,7 @@
 // Re-export constants and types for convenience
 export { POLYMARKET_CATEGORIES, type PolymarketCategory } from "./constants";
 export * from "./types";
-export * from "./sync";
+export * from "./cached-markets";
 
 // Re-export all API functions
 export * from "./api/markets";

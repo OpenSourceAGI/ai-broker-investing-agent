@@ -46,14 +46,23 @@
       "crypto-wallet": [
         "../../packages/crypto-wallet/src/index.ts"
       ],
+      "internal-markets/components": [
+        "../../packages/internal-markets/src/components/index.ts"
+      ],
+      "internal-markets/orders": [
+        "../../packages/internal-markets/src/orders/index.ts"
+      ],
+      "internal-markets": [
+        "../../packages/internal-markets/src/index.ts"
+      ],
       "prediction-market/components": [
-        "../../packages/prediction-market/src/components/index.ts"
+        "../../packages/internal-markets/src/components/index.ts"
       ],
       "prediction-market/orders": [
-        "../../packages/prediction-market/src/orders/index.ts"
+        "../../packages/internal-markets/src/orders/index.ts"
       ],
       "prediction-market": [
-        "../../packages/prediction-market/src/index.ts"
+        "../../packages/internal-markets/src/index.ts"
       ],
       "fumadocs-mdx:collections/server": [
         "./.source/server.ts"
@@ -151,8 +160,11 @@
       "investing-stocks/stock-names-data/*": [
         "../../packages/investing-stocks/src/stock-names-data/*"
       ],
+      "investing-algo/algo-strategies/*": [
+        "../../packages/investing-algo/src/algo-strategies/*"
+      ],
       "investing-algo/algo-stategies/*": [
-        "../../packages/investing-algo/src/algo-stategies/*"
+        "../../packages/investing-algo/src/algo-strategies/*"
       ]
     }
   },

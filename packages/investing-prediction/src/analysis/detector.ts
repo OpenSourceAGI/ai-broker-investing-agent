@@ -9,7 +9,7 @@ import {
   getPriceWindowsBatch,
   getMarketsInCooldown,
 } from '../detection-store';
-import { getCachedMarkets, getMarketById } from "../sync";
+import { getCachedMarkets, getMarketById } from "../cached-markets";
 import { isMarketBlocked } from "../api/gamma";
 import type { Market, PriceMovement, PriceWindow, Side } from "../types";
 

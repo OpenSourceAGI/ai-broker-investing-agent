@@ -9,7 +9,7 @@ const sync = vi.hoisted(() => ({ getCachedMarkets: vi.fn(), getMarketById: vi.fn
 const gamma = vi.hoisted(() => ({ isMarketBlocked: vi.fn() }));
 
 vi.mock("../src/detection-store", () => db);
-vi.mock("../src/sync", () => sync);
+vi.mock("../src/cached-markets", () => sync);
 vi.mock("../src/api/gamma", () => gamma);
 vi.mock("investing-core", () => ({
   createChildLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),

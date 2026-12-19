@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import * as strategySignals from 'investing-strategy-signals';
 import { registeredSources, sourceRegistry } from 'investing-strategy-signals';
 
-const notices = readFileSync(new URL("../../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
+const notices = readFileSync(new URL("../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
 const ids = registeredSources.map((entry) => entry.source.id);
 
 it("registers each source once, keyed for GraphRun.sources", () => {

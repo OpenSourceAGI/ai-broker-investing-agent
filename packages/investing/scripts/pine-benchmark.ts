@@ -1,7 +1,7 @@
 /**
  * Offline Pine Script catalog complexity benchmark.
  *
- * Reads the committed catalog (`src/algo-stategies/algo-strategies.json`) and
+ * Reads the committed catalog (`src/algo-strategies/algo-strategies.json`) and
  * produces a deterministic, explainable "conversion complexity" report: for
  * every entry it statically detects the Pine features that make a port to the
  * project's `TradeSignal` convention risky, assigns a documented weighted

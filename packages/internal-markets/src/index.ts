@@ -1,5 +1,5 @@
 /**
- * prediction-market — Kuest-derived helpers for AI Broker internal markets.
+ * internal-markets — Kuest-derived helpers for AI Broker internal markets.
  *
  * Contracts and order/fee risk rules are ported from
  * https://github.com/kuest/prediction-market and must stay authentic (Commons Clause).

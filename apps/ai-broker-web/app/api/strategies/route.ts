@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 // Bundled at build time: Cloudflare Workers has no filesystem to read from at
 // request time.
-import algoStrategies from 'investing-algo/algo-stategies/algo-strategies.json';
+import algoStrategies from 'investing-algo/algo-strategies/algo-strategies.json';
 import { BACKTESTABLE_STRATEGIES, CUSTOM_TECHNICAL_STRATEGIES } from '@/lib/technical-strategies';
 import { registeredSources } from 'investing-strategy-signals';
 

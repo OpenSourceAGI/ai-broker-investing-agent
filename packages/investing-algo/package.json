@@ -15,7 +15,8 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./algo-stategies/*": "./src/algo-stategies/*"
+    "./algo-strategies/*": "./src/algo-strategies/*",
+    "./algo-stategies/*": "./src/algo-strategies/*"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

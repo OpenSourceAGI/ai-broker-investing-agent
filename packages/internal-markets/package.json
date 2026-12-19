@@ -1,5 +1,5 @@
 {
-  "name": "prediction-market",
+  "name": "internal-markets",
   "version": "0.1.0",
   "private": true,
   "description": "Internally created prediction markets for AI Broker — domain helpers and UI adapted from kuest/prediction-market (Kuest MIT+Commons)",
@@ -8,7 +8,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/OpenSourceAGI/ai-broker-investing-agent.git",
-    "directory": "packages/prediction-market"
+    "directory": "packages/internal-markets"
   },
   "type": "module",
   "main": "./dist/index.js",

@@ -1,4 +1,4 @@
-# CLAUDE.md — `prediction-market`
+# CLAUDE.md — `internal-markets`
 
 Internally created prediction markets for AI Broker. Domain helpers and fee/order
 risk rules are adapted from
@@ -11,7 +11,7 @@ risk rules are adapted from
   creation helpers, order validation.
 - `createInternalMarket` / `InternalMarketCatalog` for operator-created binary
   drafts.
-- `<InternalMarketsPanel />` under `prediction-market/components`.
+- `<InternalMarketsPanel />` under `internal-markets/components`.
 
 ## What this package is not
 
@@ -31,8 +31,8 @@ risk rules are adapted from
 ## Commands
 
 ```bash
-bunx turbo run build --filter=prediction-market
-bunx turbo run test --filter=prediction-market
+bunx turbo run build --filter=internal-markets
+bunx turbo run test --filter=internal-markets
 ```
 
 Packages are consumed from built `dist/` (or via the app's source aliases in

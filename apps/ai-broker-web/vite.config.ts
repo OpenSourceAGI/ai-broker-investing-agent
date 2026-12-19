@@ -20,7 +20,7 @@ const entitiesEscape = require.resolve("entities/escape");
 const investingSrc = path.resolve(monorepoRoot, "packages/investing/src");
 const investingStocksSrc = path.resolve(monorepoRoot, "packages/investing-stocks/src");
 const cryptoWalletSrc = path.resolve(monorepoRoot, "packages/crypto-wallet/src");
-const predictionMarketSrc = path.resolve(monorepoRoot, "packages/prediction-market/src");
+const predictionMarketSrc = path.resolve(monorepoRoot, "packages/internal-markets/src");
 const fumadocsPlugin = await mdx(mdxConfig);
 
 /**
@@ -132,6 +132,7 @@ export default defineConfig({
           "investing-research",
           "investing-algo",
           "crypto-wallet",
+          "internal-markets",
           "prediction-market",
         ],
         reactStrictMode: true,
@@ -165,6 +166,9 @@ export default defineConfig({
       "crypto-wallet/send": path.join(cryptoWalletSrc, "send.ts"),
       "crypto-wallet/wallet": path.join(cryptoWalletSrc, "wallet.ts"),
       "crypto-wallet": path.join(cryptoWalletSrc, "index.ts"),
+      "internal-markets/components": path.join(predictionMarketSrc, "components/index.ts"),
+      "internal-markets/orders": path.join(predictionMarketSrc, "orders/index.ts"),
+      "internal-markets": path.join(predictionMarketSrc, "index.ts"),
       "prediction-market/components": path.join(predictionMarketSrc, "components/index.ts"),
       "prediction-market/orders": path.join(predictionMarketSrc, "orders/index.ts"),
       "prediction-market": path.join(predictionMarketSrc, "index.ts"),

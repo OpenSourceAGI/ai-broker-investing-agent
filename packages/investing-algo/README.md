@@ -34,7 +34,7 @@ Also available via the [`investing`](../investing) umbrella re-exports for backw
 
 - TradingView component-data scraper for strategy scripts
 - Catalog JSON maintenance helpers
-- Subpath export `investing-algo/algo-stategies/*` (directory name kept as upstream spelling)
+- Subpath export `investing-algo/algo-strategies/*` (the old misspelled `algo-stategies` subpath still resolves)
 
 ## Installation
 
@@ -61,7 +61,7 @@ import { /* tv-scraper helpers */ } from "investing-algo"
 
 ## API surface
 
-Root currently re-exports the TradingView scraper module. The `algo-stategies` directory name is intentionally misspelled upstream — do not rename without a coordinated migration.
+Root currently re-exports the TradingView scraper module. Catalog JSON lives in `src/algo-strategies/algo-strategies.json`.
 
 
 ## Notes

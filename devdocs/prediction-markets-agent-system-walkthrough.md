@@ -262,7 +262,7 @@ bun run --cwd packages/investing demo:kalshi-momentum
 From the investing package directory:
 
 ```sh
-bun run test test/kalshi-momentum-agent.test.ts test/prediction-market-research.test.ts test/prediction-markets-exports.test.ts test/strategy-signals/kalshi-momentum.test.ts test/strategy-signals/graph-risk-stage.test.ts
+bun run test test/kalshi-momentum-agent.test.ts test/prediction-market-research.test.ts test/prediction-markets-exports.test.ts test/kalshi-momentum.test.ts test/graph-risk-stage.test.ts
 bun run test
 bun run build
 node scripts/verify-prediction-market-build.mjs

@@ -3,7 +3,7 @@
  *
  * Adapted from the TradingView Pine Script strategy
  * "Long Only EMA Strategy (9/20 with 200 EMA Filter)" by `growbharat2005`
- * (catalogued in `../../algo-stategies/algo-strategies.json`, url
+ * (catalogued in `investing-algo/src/algo-strategies/algo-strategies.json`, url
  * `fURZdvM1-Long-Only-EMA-Strategy-9-20-with-200-EMA-Filter`). The Pine rules
  * are:
  *

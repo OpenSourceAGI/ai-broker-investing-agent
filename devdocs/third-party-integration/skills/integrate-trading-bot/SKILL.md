@@ -19,7 +19,7 @@ Turn one outside project into a tested source, mapping or posture inside `packag
    - strategy prices are decimal cents, kept exactly as upstream (for example `49.9`);
    - only the execution bridge requires whole cents, and it rejects anything else without rounding;
    - `probability` is always P(YES), and only from a real model estimate, never from a market price.
-6. **Ownership:** create only your track's files, plus `pi/test/strategy-signals/<id>*`, `.../golden/<id>-*` and `pi/src/strategy-signals/fixtures/<id>/` (where `pi/` = `packages/investing/`). Appending export lines to `strategy-signals/index.ts` is the only shared edit allowed. Do **not** edit Phase A files, the demo, the overview or other shared docs; return their content instead (Step 8).
+6. **Ownership:** create only your track's files, plus `pi/test/<id>*`, `.../golden/<id>-*` and `pi/src/strategy-signals/fixtures/<id>/` (where `pi/` = `packages/investing/`). Appending export lines to `strategy-signals/index.ts` is the only shared edit allowed. Do **not** edit Phase A files, the demo, the overview or other shared docs; return their content instead (Step 8).
 
 ## Step 1 — Classify
 

@@ -1,1 +1,1 @@
-export * from "./algo-stategies/tv-scraper";
+export * from "./algo-strategies/tv-scraper";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STRATEGY_INFOS } from "indicatorts";
 
-import algoStrategies from "investing-algo/algo-stategies/algo-strategies.json";
+import algoStrategies from "investing-algo/algo-strategies/algo-strategies.json";
 import {
   BACKTESTABLE_STRATEGIES,
   TECHNICAL_STRATEGIES,

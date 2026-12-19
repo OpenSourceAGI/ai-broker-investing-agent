@@ -60,7 +60,7 @@ With the repository dependencies already installed, from the repository root:
 ```bash
 cd packages/investing
 bun run demo:spread-aware-momentum
-npm exec -- vitest run test/strategy-signals test/kalshi-momentum-agent.test.ts test/prediction-market-research.test.ts
+npm exec -- vitest run test/kalshi-momentum-agent.test.ts test/prediction-market-research.test.ts
 ```
 
 The demo disables `fetch`, uses synthetic quotes and injects scripted model responses. It prints a comparison table followed by the actual graph stages, evidence, proposal, risk result, approval, fill and portfolio snapshots. It does not require keys, a broker account, a running web app, or model access. Model responses demonstrate orchestration rather than independent research.

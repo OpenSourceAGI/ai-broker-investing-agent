@@ -14,5 +14,5 @@ it("keeps strategy modules independent of Node APIs and vendored runtime imports
         );
     }
   }
-  scan(fileURLToPath(new URL("../../src", import.meta.url)));
+  scan(fileURLToPath(new URL("../src", import.meta.url)));
 });

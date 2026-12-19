@@ -724,12 +724,12 @@ investingPkg({
   features: [
     'TradingView component-data scraper for strategy scripts',
     'Catalog JSON maintenance helpers',
-    'Subpath export `investing-algo/algo-stategies/*` (directory name kept as upstream spelling)',
+    'Subpath export `investing-algo/algo-strategies/*` (the old misspelled `algo-stategies` subpath still resolves)',
   ],
   usage: `\`\`\`ts
 import { /* tv-scraper helpers */ } from "investing-algo"
 \`\`\``,
-  api: `Root currently re-exports the TradingView scraper module. The \`algo-stategies\` directory name is intentionally misspelled upstream — do not rename without a coordinated migration.`,
+  api: `Root currently re-exports the TradingView scraper module. Catalog JSON lives in \`src/algo-strategies/algo-strategies.json\`.`,
   notes:
     'Scrapers talk to live TradingView endpoints — treat them as ops/scripts, not request-path code on Workers.',
 })
@@ -1039,10 +1039,10 @@ ${licenseSection('prosper')}
 })
 
 pkgs.push({
-  dir: 'packages/prediction-market',
-  content: `${buildBadges({ npmName: 'prediction-market', dir: 'packages/prediction-market', license: 'kuest', npm: false, tech: ['Bun', 'TypeScript', 'React', 'Vitest'] })}
+  dir: 'packages/internal-markets',
+  content: `${buildBadges({ npmName: 'internal-markets', dir: 'packages/internal-markets', license: 'kuest', npm: false, tech: ['Bun', 'TypeScript', 'React', 'Vitest'] })}
 
-# prediction-market
+# internal-markets
 
 Workspace package for **internally created (Kuest) prediction markets** in AI Broker. Domain helpers and risk rules are adapted from [kuest/prediction-market](https://github.com/kuest/prediction-market) (Kuest MIT+Commons — see \`LICENSE\` and \`NOTICE\`).
 
@@ -1054,20 +1054,20 @@ This is **not** a full white-label frontend fork. Upstream Next.js/Supabase/infr
 
 | Export | Contents |
 | --- | --- |
-| \`prediction-market\` | Contracts, network, constants, fees, event-creation helpers, order validation, \`createInternalMarket\` |
-| \`prediction-market/orders\` | Order validation + limit expiration |
-| \`prediction-market/components\` | \`<InternalMarketsPanel />\` (client) |
+| \`internal-markets\` | Contracts, network, constants, fees, event-creation helpers, order validation, \`createInternalMarket\` |
+| \`internal-markets/orders\` | Order validation + limit expiration |
+| \`internal-markets/components\` | \`<InternalMarketsPanel />\` (client) |
 
-${installBlock('prediction-market', { privatePkg: true })}
+${installBlock('internal-markets', { privatePkg: true })}
 
 ## Usage
 
 \`\`\`ts
-import { createInternalMarket } from "prediction-market"
+import { createInternalMarket } from "internal-markets"
 \`\`\`
 
 \`\`\`tsx
-import { InternalMarketsPanel } from "prediction-market/components"
+import { InternalMarketsPanel } from "internal-markets/components"
 \`\`\`
 
 \`apps/ai-broker-web\` mounts the panel at \`/internal-markets\` (Trade sidebar, next to Polymarket/Kalshi \`/predict\`).
@@ -1079,10 +1079,10 @@ import { InternalMarketsPanel } from "prediction-market/components"
 - Operator taker fee share band **2000–4500 bps** (20–45%, default 30%)
 - Authentic Kuest CTF / exchange contract addresses in \`contracts.ts\`
 
-${scriptsBlock('prediction-market')}
+${scriptsBlock('internal-markets')}
 
 ${related(
-  '[Agent note](../../docs/agents/packages/prediction-market/CLAUDE.md)',
+  '[Agent note](../../docs/agents/packages/internal-markets/CLAUDE.md)',
   '[TypeScript prediction-market resources](../../devdocs/typescript-prediction-market-resources.md)',
   '[kuest/prediction-market](https://github.com/kuest/prediction-market)',
 )}

@@ -203,7 +203,7 @@ See [unified-quote-example.ts](./unified-quote-example.ts) for comprehensive exa
 Run the examples:
 
 ```bash
-tsx packages/investing/src/stocks/unified-quote-example.ts
+tsx packages/investing-stocks/src/unified-quote-example.ts
 ```
 
 ## Performance Tips

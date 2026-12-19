@@ -21,7 +21,7 @@ Native assessment and the TypeScript integration are separate results. A success
 | `poly-bot-openclaw` | Autonomous trading/survival service | `ran`: native SurvivalManager state simulation | Independent posture transitions and documented new size multiplier policy |
 | `fin-data-api-python` | OpenBB data platform | `ran`: native historical-price model import/construction | Independent historical-bar mapping and fixture data provider consumed by stock run |
 
-Package-relative paths below start at `packages/investing/`. Full notices and file hashes are in [THIRD_PARTY_NOTICES.md](../packages/investing/THIRD_PARTY_NOTICES.md). Reviewed golden outputs and their provenance live in `test/strategy-signals/golden/`.
+Package-relative paths below start at `packages/investing/`. Full notices and file hashes are in [THIRD_PARTY_NOTICES.md](../packages/investing/THIRD_PARTY_NOTICES.md). Reviewed golden outputs and their provenance live in `packages/investing-strategy-signals/test/golden/`.
 
 ## 1. kalshi-bot-api / PyKalshi
 

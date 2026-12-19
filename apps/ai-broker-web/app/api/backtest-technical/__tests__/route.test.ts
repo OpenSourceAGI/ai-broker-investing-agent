@@ -33,7 +33,7 @@ import { computeTimingSkill } from "investing-prediction";
 import { POST } from "../route";
 // The package exports only `.` and `./fixtures/*`, so reach the golden file
 // through the `@/packages/` alias in vitest.config.ts.
-import reference from "@/packages/investing-strategy-signals/test/strategy-signals/golden/hedge-fund-technicals-reference.json";
+import reference from "@/packages/investing-strategy-signals/test/golden/hedge-fund-technicals-reference.json";
 
 const mockGetHistorical = yahooFinance.getHistorical as unknown as ReturnType<
   typeof vi.fn

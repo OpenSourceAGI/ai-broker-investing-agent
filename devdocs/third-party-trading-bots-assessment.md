@@ -59,7 +59,7 @@ Algo Strategies tab  →  /api/backtest-technical (validate, load bars)  →  pa
 | --- | --- | --- |
 | Install | `bun install` | The repo pins `bun@1.3.11` and commits no lockfile. `npm install` is not supported. |
 | Investing tests | `bunx turbo run test --filter=investing` | `test/prediction-markets-exports.test.ts` fails to load on Windows: the native `xgboost_node` module does not install there. This is unrelated to backtesting. |
-| Backtest tests only | `cd packages/investing && bun run vitest run test/backtest` | No network or keys. |
+| Backtest tests only | `cd packages/investing-backtest && bun run test` | No network or keys. |
 | Web route tests | `cd apps/ai-broker-web && bun run vitest run app/api/backtest-technical` | Yahoo Finance is mocked. |
 | Web app | `cd apps/ai-broker-web && bun run dev` | `packages/investing` has no `dev` script, so `turbo run dev --filter=investing` starts nothing. The first request to each route compiles slowly in dev. |
 | Offline demo | Turn on **Demo data** in the Algo Strategies tab, or set `BACKTEST_DEMO=1` | Recorded daily bars for AAPL, MSFT and SPY, 2022–2024. Re-record with `bun scripts/record-backtest-fixtures.ts` in `packages/investing`. |
